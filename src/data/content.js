@@ -6,7 +6,7 @@ export const products = [
     price: 48,
     category: 'Bolsos',
     tone: 'ph--sand',
-    image: '/img/bolso-1.webp',
+    image: import.meta.env.BASE_URL + 'img/bolso-1.webp',
     stock: 6,
     featured: true,
     description:
@@ -20,7 +20,7 @@ export const products = [
     price: 39,
     category: 'Bolsos',
     tone: 'ph--sage',
-    image: '/img/bolso-2.webp',
+    image: import.meta.env.BASE_URL + 'img/bolso-2.webp',
     stock: 4,
     featured: true,
     description:
@@ -34,7 +34,7 @@ export const products = [
     price: 72,
     category: 'Prendas',
     tone: 'ph--sand',
-    image: '/img/prenda-1.jpg',
+    image: import.meta.env.BASE_URL + 'img/prenda-1.jpg',
     stock: 3,
     featured: true,
     description:
@@ -48,7 +48,7 @@ export const products = [
     price: 95,
     category: 'Prendas',
     tone: 'ph--sage',
-    image: '/img/prenda-2.jpg',
+    image: import.meta.env.BASE_URL + 'img/prenda-2.jpg',
     stock: 2,
     featured: true,
     description:
@@ -62,7 +62,7 @@ export const products = [
     price: 32,
     category: 'Accesorios',
     tone: 'ph--blue',
-    image: '/img/accesorio-1.jpg',
+    image: import.meta.env.BASE_URL + 'img/accesorio-1.jpg',
     stock: 8,
     featured: false,
     description:
@@ -76,7 +76,7 @@ export const products = [
     price: 28,
     category: 'Accesorios',
     tone: 'ph--dark',
-    image: '/img/accesorio-2.jpg',
+    image: import.meta.env.BASE_URL + 'img/accesorio-2.jpg',
     stock: 10,
     featured: false,
     description:
@@ -90,7 +90,7 @@ export const products = [
     price: 38,
     category: 'Hogar',
     tone: 'ph--sand',
-    image: '/img/prenda-8.jpg',
+    image: import.meta.env.BASE_URL + 'img/prenda-8.jpg',
     stock: 3,
     featured: false,
     description:
@@ -104,7 +104,7 @@ export const products = [
     price: 42,
     category: 'Bolsos',
     tone: 'ph--blue',
-    image: '/img/bolso-1.webp',
+    image: import.meta.env.BASE_URL + 'img/bolso-1.webp',
     stock: 5,
     featured: false,
     description:
@@ -118,7 +118,7 @@ export const products = [
     price: 54,
     category: 'Prendas',
     tone: 'ph--sage',
-    image: '/img/prenda-3.jpg',
+    image: import.meta.env.BASE_URL + 'img/prenda-3.jpg',
     stock: 4,
     featured: false,
     description:
@@ -132,7 +132,7 @@ export const products = [
     price: 45,
     category: 'Hogar',
     tone: 'ph--blue',
-    image: '/img/prenda-11.jpg',
+    image: import.meta.env.BASE_URL + 'img/prenda-11.jpg',
     stock: 6,
     featured: false,
     description:
@@ -146,7 +146,7 @@ export const products = [
     price: 36,
     category: 'Accesorios',
     tone: 'ph--sand',
-    image: '/img/accesorio-1.jpg',
+    image: import.meta.env.BASE_URL + 'img/accesorio-1.jpg',
     stock: 7,
     featured: false,
     description:
@@ -160,7 +160,7 @@ export const products = [
     price: 110,
     category: 'Hogar',
     tone: 'ph--sage',
-    image: '/img/prenda-6.jpg',
+    image: import.meta.env.BASE_URL + 'img/prenda-6.jpg',
     stock: 2,
     featured: false,
     description:
