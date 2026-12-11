@@ -3,12 +3,34 @@ import { computed, ref } from 'vue'
 import ProductCard from '../components/ProductCard.vue'
 import { products, categories } from '../data/content.js'
 
+const PAGE_SIZE = 8
+
 const filters = ['Todo', ...categories]
 const active = ref('Todo')
+const page = ref(1)
 
 const filtered = computed(() =>
   active.value === 'Todo' ? products : products.filter((p) => p.category === active.value),
 )
+
+const pageCount = computed(() => Math.max(1, Math.ceil(filtered.value.length / PAGE_SIZE)))
+
+const visible = computed(() => {
+  if (filtered.value.length <= PAGE_SIZE) return filtered.value
+  const start = (page.value - 1) * PAGE_SIZE
+  return filtered.value.slice(start, start + PAGE_SIZE)
+})
+
+function setFilter(c) {
+  active.value = c
+  page.value = 1
+}
+
+function goPage(n) {
+  if (n < 1 || n > pageCount.value || n === page.value) return
+  page.value = n
+  document.querySelector('.shop__grid')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
 </script>
 
 <template>
@@ -34,7 +56,7 @@ const filtered = computed(() =>
           :class="{ 'is-active': active === c }"
           role="tab"
           :aria-selected="active === c"
-          @click="active = c"
+          @click="setFilter(c)"
         >
           {{ c }}
         </button>
@@ -42,8 +64,38 @@ const filtered = computed(() =>
       </div>
 
       <TransitionGroup name="grid" tag="div" class="shop__grid">
-        <ProductCard v-for="p in filtered" :key="p.id" :product="p" />
+        <ProductCard v-for="p in visible" :key="p.id" :product="p" />
       </TransitionGroup>
+
+      <nav v-if="pageCount > 1" class="pager" aria-label="Paginación">
+        <button
+          class="pager__btn pager__arrow"
+          :disabled="page === 1"
+          aria-label="Página anterior"
+          @click="goPage(page - 1)"
+        >
+          ←
+        </button>
+        <button
+          v-for="n in pageCount"
+          :key="n"
+          class="pager__btn"
+          :class="{ 'is-active': page === n }"
+          :aria-current="page === n ? 'page' : undefined"
+          :aria-label="`Página ${n}`"
+          @click="goPage(n)"
+        >
+          {{ n }}
+        </button>
+        <button
+          class="pager__btn pager__arrow"
+          :disabled="page === pageCount"
+          aria-label="Página siguiente"
+          @click="goPage(page + 1)"
+        >
+          →
+        </button>
+      </nav>
     </section>
 
     <section class="cta">
@@ -146,6 +198,45 @@ const filtered = computed(() =>
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
   gap: clamp(28px, 4vw, 48px);
+  scroll-margin-top: calc(var(--header-h) + 24px);
+}
+
+.pager {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  margin-top: clamp(40px, 6vw, 64px);
+}
+
+.pager__btn {
+  min-width: 44px;
+  height: 44px;
+  padding: 0 12px;
+  font-size: 12px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  border: 1px solid var(--c-line);
+  transition: all 0.3s var(--ease);
+}
+
+.pager__btn:hover:not(:disabled):not(.is-active) {
+  border-color: var(--c-ink);
+}
+
+.pager__btn.is-active {
+  background: var(--c-dark);
+  border-color: var(--c-dark);
+  color: #fff;
+}
+
+.pager__btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.pager__arrow {
+  letter-spacing: 0;
 }
 
 .grid-enter-active,
