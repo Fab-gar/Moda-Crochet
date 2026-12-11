@@ -1,24 +1,120 @@
 <script setup>
-import { ref, watch } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { useCart } from '../composables/useCart.js'
+import { shop } from '../data/shop.js'
 
 const { state, detailed, subtotal, setQty, removeItem, clear, close } = useCart()
 
-const checkedOut = ref(false)
+const step = ref('cart')
+
+const address = ref({
+  nombre: '',
+  direccion: '',
+  ciudad: '',
+  telefono: '',
+  nota: '',
+  envio: '',
+})
+
+const formError = ref('')
 
 watch(
   () => state.open,
   (open) => {
     document.body.style.overflow = open ? 'hidden' : ''
-    if (!open) checkedOut.value = false
+    if (!open) {
+      step.value = 'cart'
+      formError.value = ''
+      address.value = { nombre: '', direccion: '', ciudad: '', telefono: '', nota: '', envio: '' }
+    }
   },
 )
 
 const fmt = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' })
 
-function checkout() {
-  checkedOut.value = true
+const envioSel = computed(() => shop.envios.find((e) => e.id === address.value.envio))
+const envioPrecio = computed(() => envioSel.value?.precio ?? 0)
+const total = computed(() => subtotal.value + envioPrecio.value)
+
+const addressOk = computed(
+  () =>
+    address.value.nombre.trim() &&
+    address.value.direccion.trim() &&
+    address.value.ciudad.trim() &&
+    address.value.telefono.trim() &&
+    address.value.envio,
+)
+
+const title = computed(() => {
+  if (step.value === 'address') return 'Datos de envío'
+  if (step.value === 'pay') return 'Finalizar compra'
+  if (step.value === 'done') return 'Pedido enviado'
+  return detailed.value.length ? `Tu carrito (${detailed.value.length})` : 'Tu carrito'
+})
+
+function goBack() {
+  if (step.value === 'pay') step.value = 'address'
+  else step.value = 'cart'
+}
+
+function toPay() {
+  if (!addressOk.value) {
+    formError.value = 'Completá nombre, dirección, ciudad, teléfono y elegí cómo enviarlo.'
+    return
+  }
+  formError.value = ''
+  step.value = 'pay'
+}
+
+const waText = computed(() => {
+  const lines = detailed.value.map(
+    (i) => `• ${i.name} × ${i.qty} — ${fmt.format(i.price * i.qty)}`,
+  )
+  const a = address.value
+  return [
+    '¡Hola! Quiero hacer este pedido en The Minimal Deco:',
+    '',
+    ...lines,
+    '',
+    `Subtotal: ${fmt.format(subtotal.value)}`,
+    `Envío · ${envioSel.value?.label}: ${envioPrecio.value ? fmt.format(envioPrecio.value) : 'Gratis'}`,
+    `Total: ${fmt.format(total.value)}`,
+    '',
+    'Datos de envío:',
+    `Nombre: ${a.nombre}`,
+    `Dirección: ${a.direccion}`,
+    `Ciudad: ${a.ciudad}`,
+    `Teléfono: ${a.telefono}`,
+    a.nota.trim() ? `Nota: ${a.nota}` : null,
+    '',
+    `Pago: transferencia a ${shop.alias} (${shop.titular})`,
+    'Te adjunto el comprobante de pago en el siguiente mensaje.',
+  ]
+    .filter((l) => l !== null)
+    .join('\n')
+})
+
+const waHref = computed(
+  () => `https://wa.me/${shop.whatsapp}?text=${encodeURIComponent(waText.value)}`,
+)
+
+const copied = ref('')
+
+async function copy(text, which) {
+  try {
+    await navigator.clipboard.writeText(text)
+  } catch {
+    /* sin clipboard */
+  }
+  copied.value = which
+  setTimeout(() => {
+    if (copied.value === which) copied.value = ''
+  }, 1600)
+}
+
+function sendOrder() {
   clear()
+  step.value = 'done'
 }
 </script>
 
@@ -31,14 +127,156 @@ function checkout() {
     <Transition name="slide">
       <aside v-if="state.open" class="drawer" aria-label="Carrito de compra">
         <header class="drawer__head">
-          <h2 class="drawer__title">Tu carrito <span v-if="detailed.length">({{ detailed.length }})</span></h2>
+          <div class="drawer__head-left">
+            <button
+              v-if="step === 'address' || step === 'pay'"
+              class="drawer__back"
+              aria-label="Volver"
+              @click="goBack"
+            >
+              ←
+            </button>
+            <h2 class="drawer__title">{{ title }}</h2>
+          </div>
           <button class="drawer__close" aria-label="Cerrar carrito" @click="close">✕</button>
         </header>
 
-        <div v-if="checkedOut" class="drawer__done">
-          <h3>¡Pedido recibido!</h3>
-          <p>Te escribimos en menos de 24 h para confirmar el envío. Gracias por apoyar el trabajo manual.</p>
+        <div v-if="step === 'done'" class="drawer__done">
+          <h3>¡Pedido enviado!</h3>
+          <p>
+            Llegó tu pedido con la dirección de envío. <strong>Importante:</strong> mandale el
+            comprobante de pago por el mismo chat — sin comprobante no confirmamos el pedido.
+          </p>
           <button class="btn" @click="close">Seguir mirando <span class="btn__arrow">→</span></button>
+        </div>
+
+        <div v-else-if="step === 'address'" class="drawer__pay">
+          <p class="pay__intro">
+            Contanos a dónde va el pedido para calcular el envío y coordinar la entrega.
+          </p>
+
+          <form class="pay__form" @submit.prevent="toPay">
+            <div class="field">
+              <label>Nombre y apellido</label>
+              <input v-model="address.nombre" type="text" placeholder="Tu nombre" />
+            </div>
+            <div class="field">
+              <label>Dirección</label>
+              <input v-model="address.direccion" type="text" placeholder="Calle y número" />
+            </div>
+            <div class="field">
+              <label>Ciudad / departamento</label>
+              <input v-model="address.ciudad" type="text" placeholder="Ej: Salto" />
+            </div>
+            <div class="field">
+              <label>Teléfono</label>
+              <input v-model="address.telefono" type="tel" placeholder="099 123 456" />
+            </div>
+            <div class="field">
+              <label>Envío</label>
+              <select v-model="address.envio">
+                <option value="" disabled>Elegí una opción</option>
+                <option v-for="e in shop.envios" :key="e.id" :value="e.id">
+                  {{ e.label }} — {{ e.precio ? fmt.format(e.precio) : 'Gratis' }}
+                </option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Nota (opcional)</label>
+              <textarea
+                v-model="address.nota"
+                rows="2"
+                placeholder="Punto de referencia, horarios…"
+              ></textarea>
+            </div>
+
+            <div v-if="envioSel" class="pay__totals">
+              <div class="pay__line">
+                <span>Subtotal</span>
+                <span>{{ fmt.format(subtotal) }}</span>
+              </div>
+              <div class="pay__line">
+                <span>Envío · {{ envioSel.label }}</span>
+                <span>{{ envioPrecio ? fmt.format(envioPrecio) : 'Gratis' }}</span>
+              </div>
+              <div class="pay__line pay__line--total">
+                <span>Total</span>
+                <strong>{{ fmt.format(total) }}</strong>
+              </div>
+            </div>
+
+            <p v-if="formError" class="pay__error" role="alert">{{ formError }}</p>
+
+            <button type="submit" class="btn drawer__checkout">
+              Continuar al pago <span class="btn__arrow">→</span>
+            </button>
+          </form>
+
+          <button class="drawer__clear" @click="step = 'cart'">Volver al carrito</button>
+        </div>
+
+        <div v-else-if="step === 'pay'" class="drawer__pay">
+          <ul class="pay__summary">
+            <li v-for="item in detailed" :key="item.id" class="pay__line">
+              <span class="pay__name">{{ item.name }} × {{ item.qty }}</span>
+              <span class="pay__price">{{ fmt.format(item.price * item.qty) }}</span>
+            </li>
+            <li class="pay__line">
+              <span>Envío · {{ envioSel?.label }}</span>
+              <span>{{ envioPrecio ? fmt.format(envioPrecio) : 'Gratis' }}</span>
+            </li>
+            <li class="pay__line pay__line--total">
+              <span>Total</span>
+              <strong>{{ fmt.format(total) }}</strong>
+            </li>
+          </ul>
+
+          <p class="pay__intro">
+            Se entrega en: <strong>{{ address.nombre }}</strong> — {{ address.direccion }},
+            {{ address.ciudad }}. Tel {{ address.telefono }}.
+          </p>
+
+          <section class="pay__box">
+            <p class="pay__step">Paso 1 · Transferencia</p>
+            <div class="pay__row">
+              <div>
+                <span class="pay__label">Alias</span>
+                <strong class="pay__value">{{ shop.alias }}</strong>
+              </div>
+              <button class="pay__copy" @click="copy(shop.alias, 'alias')">
+                {{ copied === 'alias' ? 'Copiado ✓' : 'Copiar' }}
+              </button>
+            </div>
+            <div class="pay__row pay__row--sub">
+              <div>
+                <span class="pay__label">Titular</span>
+                <span class="pay__value pay__value--soft">{{ shop.titular }} · CI {{ shop.cedula }}</span>
+              </div>
+              <button class="pay__copy" @click="copy(shop.cbu, 'cbu')">
+                {{ copied === 'cbu' ? 'Copiado ✓' : 'Copiar CBU' }}
+              </button>
+            </div>
+            <p class="pay__cbu">CBU {{ shop.cbu }} · {{ shop.banco }}</p>
+            <p class="pay__amount">A transferir: <strong>{{ fmt.format(total) }}</strong></p>
+          </section>
+
+          <section class="pay__box pay__box--warn">
+            <p class="pay__step">Paso 2 · Envía el pedido con el comprobante</p>
+            <p class="pay__hint">
+              Abrí WhatsApp con el resumen, la dirección y el total ya escritos. Mandá el mensaje
+              y <strong>adjuntá la foto del comprobante de pago</strong> en el mismo chat.
+            </p>
+            <p class="pay__warn">Tu pedido solo se confirma al recibir el comprobante.</p>
+            <a
+              class="btn drawer__checkout"
+              :href="waHref"
+              target="_blank"
+              rel="noopener"
+              @click="sendOrder"
+            >
+              Abrir WhatsApp y enviar <span class="btn__arrow">→</span>
+            </a>
+          </section>
         </div>
 
         <template v-else>
@@ -78,8 +316,8 @@ function checkout() {
               <span>Subtotal</span>
               <strong>{{ fmt.format(subtotal) }}</strong>
             </div>
-            <p class="drawer__note">Envío calculado en el siguiente paso.</p>
-            <button class="btn drawer__checkout" @click="checkout">
+            <p class="drawer__note">Pagás por transferencia en el siguiente paso.</p>
+            <button class="btn drawer__checkout" @click="step = 'address'">
               Finalizar compra <span class="btn__arrow">→</span>
             </button>
             <button class="drawer__clear" @click="clear">Vaciar carrito</button>
@@ -121,6 +359,25 @@ function checkout() {
 
 .drawer__title {
   font-size: 26px;
+}
+
+.drawer__head-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.drawer__back {
+  font-size: 18px;
+  width: 36px;
+  height: 36px;
+  margin-left: -8px;
+  transition: transform 0.3s var(--ease);
+}
+
+.drawer__back:hover {
+  transform: translateX(-4px);
 }
 
 .drawer__title span {
@@ -294,6 +551,232 @@ function checkout() {
 .drawer__clear:hover {
   color: var(--c-ink);
   border-color: var(--c-ink);
+}
+
+/* ——— Checkout ——— */
+.drawer__pay {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px 28px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.pay__summary {
+  padding-block: 14px;
+  border-bottom: 1px solid var(--c-line);
+}
+
+.pay__line {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding-block: 7px;
+  font-size: 15px;
+  color: var(--c-ink-soft);
+}
+
+.pay__line--total {
+  margin-top: 8px;
+  padding-top: 14px;
+  border-top: 1px solid var(--c-line);
+  color: var(--c-ink);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  font-size: 14px;
+  align-items: baseline;
+}
+
+.pay__line--total strong {
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.pay__name {
+  flex: 1;
+}
+
+.pay__box {
+  background: var(--c-panel-soft);
+  border: 1px solid var(--c-line);
+  padding: 22px;
+}
+
+.pay__step {
+  font-size: 12px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--c-ink-soft);
+  margin-bottom: 16px;
+}
+
+.pay__row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+}
+
+.pay__row--sub {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px dashed var(--c-line);
+}
+
+.pay__row--sub > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.pay__label {
+  display: block;
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--c-ink-soft);
+  margin-bottom: 4px;
+}
+
+.pay__value {
+  font-family: var(--font-display);
+  font-size: 21px;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
+.pay__value--soft {
+  font-family: var(--font-ui);
+  font-size: 14px;
+}
+
+.pay__copy {
+  flex-shrink: 0;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  border: 1px solid var(--c-ink);
+  padding: 9px 14px;
+  transition: background 0.25s, color 0.25s;
+}
+
+.pay__copy:hover {
+  background: var(--c-ink);
+  color: #fff;
+}
+
+.pay__cbu {
+  margin-top: 12px;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  color: var(--c-ink-soft);
+  word-break: break-all;
+}
+
+.pay__amount {
+  margin-top: 14px;
+  font-size: 14px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.pay__amount strong {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+.pay__hint {
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--c-ink-soft);
+  margin-bottom: 18px;
+}
+
+.drawer__pay .drawer__checkout {
+  margin-top: 0;
+  text-align: center;
+  text-decoration: none;
+}
+
+/* ——— Formulario de envío ——— */
+.pay__intro {
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--c-ink-soft);
+}
+
+.pay__intro strong {
+  color: var(--c-ink);
+  font-weight: 500;
+}
+
+.pay__form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.field label {
+  display: block;
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--c-ink-soft);
+  margin-bottom: 2px;
+}
+
+.field input,
+.field select,
+.field textarea {
+  width: 100%;
+  font: inherit;
+  font-size: 16px;
+  color: var(--c-ink);
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--c-line);
+  padding: 9px 2px;
+  border-radius: 0;
+}
+
+.field input:focus,
+.field select:focus,
+.field textarea:focus {
+  outline: none;
+  border-color: var(--c-ink);
+}
+
+.field textarea {
+  resize: vertical;
+}
+
+.pay__totals {
+  border-top: 1px solid var(--c-line);
+  padding-top: 8px;
+  margin-top: 4px;
+}
+
+.pay__error {
+  color: #a04b3f;
+  font-size: 14px;
+}
+
+.pay__box--warn {
+  background: transparent;
+  border-color: var(--c-ink);
+}
+
+.pay__warn {
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  margin-bottom: 16px;
+  color: var(--c-ink);
 }
 
 .fade-enter-active,

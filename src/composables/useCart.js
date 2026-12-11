@@ -3,10 +3,28 @@ import { products } from '../data/content.js'
 
 const STORAGE_KEY = 'tmd-cart-v1'
 
+function sanitize(list) {
+  if (!Array.isArray(list)) return []
+  const seen = new Set()
+  const out = []
+  for (const item of list) {
+    if (!item || typeof item !== 'object') continue
+    const id = typeof item.id === 'string' ? item.id : null
+    if (!id || seen.has(id)) continue
+    const product = products.find((p) => p.id === id)
+    if (!product) continue
+    const qty = Math.floor(Number(item.qty))
+    if (!Number.isFinite(qty) || qty < 1) continue
+    seen.add(id)
+    out.push({ id, qty: Math.min(qty, product.stock ?? 99) })
+  }
+  return out
+}
+
 function load() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
-    return raw ? JSON.parse(raw) : []
+    return sanitize(raw ? JSON.parse(raw) : [])
   } catch {
     return []
   }
@@ -17,9 +35,21 @@ const state = reactive({
   open: false,
 })
 
+try {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state.items))
+} catch {
+  /* sin storage */
+}
+
 watch(
   () => state.items,
-  (items) => localStorage.setItem(STORAGE_KEY, JSON.stringify(items)),
+  (items) => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(items))
+    } catch {
+      /* sin storage */
+    }
+  },
   { deep: true },
 )
 

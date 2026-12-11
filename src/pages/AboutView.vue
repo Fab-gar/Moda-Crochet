@@ -301,7 +301,8 @@ const values = [
   }
 
   .about__media {
-    position: static;
+    position: relative;
+    top: 0;
     max-width: 420px;
   }
 }
