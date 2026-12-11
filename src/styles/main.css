@@ -1,0 +1,189 @@
+:root {
+  --c-bg: #ffffff;
+  --c-panel: #d9d6d1;
+  --c-panel-soft: #eceae7;
+  --c-ink: #4f4e4c;
+  --c-ink-soft: #7a7875;
+  --c-dark: #55534f;
+  --c-line: #c9c5bf;
+  --c-accent: #8a8378;
+
+  --font-display: 'Playfair Display', Georgia, serif;
+  --font-ui: 'Jost', 'Helvetica Neue', Arial, sans-serif;
+
+  --header-h: 88px;
+  --gutter: clamp(24px, 6vw, 96px);
+
+  --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  font-family: var(--font-ui);
+  font-weight: 300;
+  color: var(--c-ink);
+  background: var(--c-bg);
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+ul {
+  list-style: none;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  font-weight: 400;
+  line-height: 1.1;
+}
+
+.container {
+  width: 100%;
+  max-width: 1320px;
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+.eyebrow {
+  font-size: 12px;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  color: var(--c-ink-soft);
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 18px;
+  padding: 18px 30px;
+  background: var(--c-dark);
+  color: #fff;
+  font-size: 13px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  transition: background 0.35s var(--ease);
+}
+
+.btn:hover {
+  background: #3c3a37;
+}
+
+.btn__arrow {
+  display: inline-block;
+  transition: transform 0.35s var(--ease);
+}
+
+.btn:hover .btn__arrow {
+  transform: translateX(6px);
+}
+
+/* Scroll reveal */
+.reveal {
+  opacity: 0;
+  transform: translateY(28px);
+  transition: opacity 0.9s var(--ease), transform 0.9s var(--ease);
+}
+
+.reveal.is-visible {
+  opacity: 1;
+  transform: none;
+}
+
+/* Placeholders de imagen (sin dependencias externas) */
+.ph {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, #e7e4df 0%, #d3cfc8 55%, #c4bfb7 100%);
+}
+
+.ph::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(120% 90% at 78% 18%, rgba(255, 255, 255, 0.75), transparent 55%),
+    radial-gradient(90% 80% at 12% 92%, rgba(120, 112, 100, 0.28), transparent 60%);
+}
+
+.ph--dark {
+  background: linear-gradient(135deg, #6f6a63 0%, #55524c 60%, #45423d 100%);
+}
+
+.ph--dark::after {
+  background:
+    radial-gradient(110% 90% at 80% 20%, rgba(255, 255, 255, 0.18), transparent 55%),
+    radial-gradient(90% 80% at 15% 90%, rgba(0, 0, 0, 0.25), transparent 60%);
+}
+
+.ph--sage {
+  background: linear-gradient(135deg, #dfe4dd 0%, #c6cfc6 55%, #aab6ac 100%);
+}
+
+.ph--sand {
+  background: linear-gradient(135deg, #efe7dc 0%, #ded2c2 55%, #cbbda9 100%);
+}
+
+.ph--blue {
+  background: linear-gradient(135deg, #dde3e7 0%, #c3ccd3 55%, #a9b4bd 100%);
+}
+
+/* Salón luminoso: pared clara + suelo cálido (como la foto de referencia) */
+.ph--room {
+  background:
+    linear-gradient(180deg, #f4f3f1 0%, #eeece8 58%, #ded8cf 58.2%, #d3ccc1 100%);
+}
+
+.ph--room::after {
+  background:
+    radial-gradient(60% 40% at 72% 34%, rgba(255, 255, 255, 0.9), transparent 70%),
+    radial-gradient(38% 30% at 85% 74%, rgba(154, 165, 168, 0.55), transparent 72%),
+    radial-gradient(30% 26% at 58% 66%, rgba(255, 255, 255, 0.75), transparent 70%),
+    radial-gradient(16% 30% at 46% 40%, rgba(255, 255, 255, 0.95), transparent 75%);
+}
+
+.ph__label {
+  position: absolute;
+  z-index: 1;
+  left: 22px;
+  bottom: 18px;
+  font-size: 11px;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  color: rgba(79, 78, 76, 0.55);
+}
+
+.ph--dark .ph__label {
+  color: rgba(255, 255, 255, 0.55);
+}
