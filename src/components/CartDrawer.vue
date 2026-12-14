@@ -346,6 +346,7 @@ function sendOrder() {
   z-index: 61;
   width: min(430px, 100vw);
   height: 100vh;
+  height: 100dvh;
   background: var(--c-bg);
   display: flex;
   flex-direction: column;
@@ -517,8 +518,10 @@ function sendOrder() {
 
 .drawer__foot {
   padding: 22px 28px 28px;
+  padding-bottom: calc(28px + env(safe-area-inset-bottom, 0px));
   border-top: 1px solid var(--c-line);
   background: var(--c-panel-soft);
+  flex-shrink: 0;
 }
 
 .drawer__subtotal {
@@ -568,7 +571,8 @@ function sendOrder() {
 .drawer__pay {
   flex: 1;
   overflow-y: auto;
-  padding: 8px 28px 28px;
+  padding: 28px 28px 28px;
+  padding-bottom: calc(28px + env(safe-area-inset-bottom, 0px));
   display: flex;
   flex-direction: column;
   gap: 20px;
