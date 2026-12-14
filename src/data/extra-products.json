@@ -1,1 +1,13 @@
-[]
+[
+  {
+    "id": "producto-de-prueba",
+    "slug": "producto-de-prueba",
+    "name": "Producto de prueba",
+    "price": 100,
+    "category": "Accesorios",
+    "description": "Producto de prueba del e2e, se borra al terminar.",
+    "stock": 10,
+    "details": {},
+    "image": "img/admin-producto-de-prueba-1797263230901.jpg"
+  }
+]
