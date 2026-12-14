@@ -36,13 +36,13 @@ function goPage(n) {
 <template>
   <div class="page">
     <header class="page__hero">
-      <img src="/img/prenda-3.jpg" alt="" class="page__hero-bg" />
+      <img src="/img/hero-bandana-lima.jpg" alt="" class="page__hero-bg" />
       <div class="container page__hero-content">
         <p class="eyebrow" v-reveal>Productos</p>
         <h1 class="page__title" v-reveal="{ delay: 80 }">Colección a mano</h1>
         <p class="page__lead" v-reveal="{ delay: 160 }">
-          Piezas tejidas una a una en nuestro estudio. Series cortas, tallas únicas y colores de la
-          paleta de la casa.
+          Piezas tejidas una a una en nuestro estudio. Series cortas y colores de la paleta de la
+          casa.
         </p>
       </div>
     </header>

@@ -7,7 +7,7 @@ export const shop = {
   whatsapp: '59899123456',
   envios: [
     { id: 'salto', label: 'Salto — retiro en mano', precio: 0 },
-    { id: 'montevideo', label: 'Montevideo', precio: 5 },
-    { id: 'interior', label: 'Interior del país', precio: 10 },
+    { id: 'montevideo', label: 'Montevideo', precio: 250 },
+    { id: 'interior', label: 'Interior del país', precio: 450 },
   ],
 }

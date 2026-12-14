@@ -30,7 +30,7 @@ watch(
   },
 )
 
-const fmt = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' })
+const fmt = new Intl.NumberFormat('es-UY', { style: 'currency', currency: 'UYU', maximumFractionDigits: 0 })
 
 const envioSel = computed(() => shop.envios.find((e) => e.id === address.value.envio))
 const envioPrecio = computed(() => envioSel.value?.precio ?? 0)

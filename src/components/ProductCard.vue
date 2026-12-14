@@ -9,7 +9,7 @@ const props = defineProps({
 const { addItem } = useCart()
 const added = ref(false)
 
-const fmt = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' })
+const fmt = new Intl.NumberFormat('es-UY', { style: 'currency', currency: 'UYU', maximumFractionDigits: 0 })
 
 function add() {
   if (added.value) return

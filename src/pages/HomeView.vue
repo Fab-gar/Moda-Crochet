@@ -17,8 +17,8 @@ const featured = products.filter((p) => p.featured)
         </h1>
       </div>
 
-      <div class="hero__media ph ph--sage" role="img" aria-label="Prenda de crochet tejida a mano">
-        <img src="/img/prenda-2.jpg" alt="" class="hero__img" />
+      <div class="hero__media ph ph--sage" role="img" aria-label="Crochet tejido a mano">
+        <img src="/img/hero-tote-colgante.jpg" alt="" class="hero__img" />
         <span class="ph__label">Hecho a mano · Punto a punto</span>
       </div>
 
@@ -37,7 +37,7 @@ const featured = products.filter((p) => p.featured)
       <SectionHeading
         eyebrow="The Minimal Deco"
         title="Piezas tejidas con calma, para vestir y habitar"
-        text="Cada prenda y cada bolso nacen de un punto a mano, en series cortas y con materiales nobles. Sin prisa, sin fábricas: solo ganchillo, hilo y tiempo."
+        text="Cada pieza nace de un punto a mano, en series cortas y con materiales nobles. Sin prisa, sin fábricas: solo ganchillo, hilo y tiempo."
         class="intro__heading"
       />
       <div class="intro__stats" v-reveal="{ delay: 150 }">

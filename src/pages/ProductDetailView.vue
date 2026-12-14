@@ -45,7 +45,7 @@ const related = computed(() =>
     : [],
 )
 
-const fmt = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' })
+const fmt = new Intl.NumberFormat('es-UY', { style: 'currency', currency: 'UYU', maximumFractionDigits: 0 })
 
 function add() {
   if (!product.value || added.value) return
@@ -124,7 +124,7 @@ function add() {
         </div>
 
         <ul class="detail__perks">
-          <li>Envío gratis a partir de 80 €</li>
+          <li>Envío a todo Uruguay</li>
           <li>Hecho a mano en 2 – 5 días</li>
           <li>Cambios durante 14 días</li>
         </ul>
