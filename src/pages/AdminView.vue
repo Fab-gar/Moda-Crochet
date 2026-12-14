@@ -19,7 +19,11 @@ const form = reactive({
   description: '',
   stock: 10,
   imageFile: null,
+  colors: [],
 })
+const colorName = ref('')
+const colorHex = ref('#c69a6b')
+const colorAvailable = ref(true)
 const imagePreview = ref('')
 const fileInput = ref(null)
 const step = ref('')
@@ -42,6 +46,22 @@ function onImage(e) {
   imagePreview.value = URL.createObjectURL(file)
 }
 
+function addColor() {
+  const name = colorName.value.trim()
+  if (!name) return
+  if (form.colors.some((c) => c.name.toLowerCase() === name.toLowerCase())) {
+    status.value = 'error'
+    message.value = `El color «${name}» ya está en la lista.`
+    return
+  }
+  status.value = ''
+  message.value = ''
+  form.colors.push({ name, hex: colorHex.value, available: colorAvailable.value })
+  colorName.value = ''
+  colorHex.value = '#c69a6b'
+  colorAvailable.value = true
+}
+
 function resetForm() {
   form.name = ''
   form.price = ''
@@ -49,6 +69,9 @@ function resetForm() {
   form.description = ''
   form.stock = 10
   form.imageFile = null
+  form.colors = []
+  colorName.value = ''
+  colorAvailable.value = true
   imagePreview.value = ''
   if (fileInput.value) fileInput.value.value = ''
 }
@@ -70,6 +93,11 @@ async function submit() {
   if (products.some((p) => p.slug === slugify(form.name))) {
     status.value = 'error'
     message.value = 'Ya existe un producto con ese nombre.'
+    return
+  }
+  if (form.colors.length && !form.colors.some((c) => c.available)) {
+    status.value = 'error'
+    message.value = 'Marcá al menos un color como disponible.'
     return
   }
   step.value = 'Publicando…'
@@ -173,6 +201,50 @@ function doLogout() {
               rows="3"
               placeholder="Contá cómo es la pieza, el punto, el material…"
             ></textarea>
+          </div>
+          <div class="field field--full">
+            <label>Colores (opcional)</label>
+            <div class="color-add">
+              <input
+                v-model="colorName"
+                class="color-add__name"
+                type="text"
+                placeholder="Nombre del color"
+                @keydown.enter.prevent="addColor"
+              />
+              <input
+                v-model="colorHex"
+                class="color-add__swatch"
+                type="color"
+                aria-label="Muestra del color"
+              />
+              <label class="color-add__check">
+                <input v-model="colorAvailable" type="checkbox" /> Disponible
+              </label>
+              <button
+                class="color-add__btn"
+                type="button"
+                :disabled="!colorName.trim()"
+                @click="addColor"
+              >
+                Agregar
+              </button>
+            </div>
+            <ul v-if="form.colors.length" class="color-list">
+              <li v-for="(c, i) in form.colors" :key="c.name">
+                <span class="color-list__dot" :style="{ background: c.hex }"></span>
+                <span>{{ c.name }}</span>
+                <span v-if="!c.available" class="color-list__off">Sin stock</span>
+                <button
+                  class="color-list__rm"
+                  type="button"
+                  :aria-label="`Quitar color ${c.name}`"
+                  @click="form.colors.splice(i, 1)"
+                >
+                  ✕
+                </button>
+              </li>
+            </ul>
           </div>
           <div class="field field--full">
             <label for="p-img">Foto</label>
@@ -367,6 +439,116 @@ function doLogout() {
 .field input[type='file'] {
   font-size: 14px;
   padding: 7px 0;
+}
+
+.color-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.color-add__name {
+  flex: 1;
+  min-width: 160px;
+  font: inherit;
+  font-size: 16px;
+  color: var(--c-ink);
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--c-line);
+  border-radius: 0;
+  padding: 9px 2px;
+}
+
+.color-add__name:focus {
+  outline: none;
+  border-color: var(--c-ink);
+}
+
+.color-add__swatch {
+  width: 38px;
+  height: 38px;
+  padding: 2px;
+  border: 1px solid var(--c-line);
+  background: transparent;
+  cursor: pointer;
+}
+
+.color-add__check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--c-ink-soft);
+  cursor: pointer;
+}
+
+.color-add__check input {
+  accent-color: var(--c-ink);
+}
+
+.color-add__btn {
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  border: 1px solid var(--c-ink);
+  color: var(--c-ink);
+  background: transparent;
+  padding: 10px 16px;
+  cursor: pointer;
+  transition: background 0.25s, color 0.25s;
+}
+
+.color-add__btn:hover {
+  background: var(--c-ink);
+  color: #fff;
+}
+
+.color-add__btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.color-list {
+  margin-top: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  list-style: none;
+}
+
+.color-list li {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--c-line);
+  padding: 7px 12px;
+  font-size: 13px;
+}
+
+.color-list__dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+}
+
+.color-list__off {
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #a04b3f;
+}
+
+.color-list__rm {
+  font-size: 12px;
+  color: var(--c-ink-soft);
+  cursor: pointer;
+}
+
+.color-list__rm:hover {
+  color: #a04b3f;
 }
 
 .admin__preview {

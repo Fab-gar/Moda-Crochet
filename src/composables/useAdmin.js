@@ -174,6 +174,13 @@ export function useAdmin() {
       details: {},
       image: imagePath,
     }
+    if (Array.isArray(fields.colors) && fields.colors.length) {
+      product.colors = fields.colors.map((c) => ({
+        name: String(c.name).trim(),
+        hex: String(c.hex || '#c69a6b'),
+        available: c.available !== false,
+      }))
+    }
     list.push(product)
 
     onStep?.('Publicando producto…')
