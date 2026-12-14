@@ -32,6 +32,8 @@ watch(
 
 const fmt = new Intl.NumberFormat('es-UY', { style: 'currency', currency: 'UYU', maximumFractionDigits: 0 })
 
+const lineLabel = (i) => (i.color ? `${i.name} (${i.color})` : i.name)
+
 const envioSel = computed(() => shop.envios.find((e) => e.id === address.value.envio))
 const envioPrecio = computed(() => envioSel.value?.precio ?? 0)
 const total = computed(() => subtotal.value + envioPrecio.value)
@@ -68,7 +70,7 @@ function toPay() {
 
 const waText = computed(() => {
   const lines = detailed.value.map(
-    (i) => `• ${i.name} × ${i.qty} — ${fmt.format(i.price * i.qty)}`,
+    (i) => `• ${lineLabel(i)} × ${i.qty} — ${fmt.format(i.price * i.qty)}`,
   )
   const a = address.value
   return [
@@ -217,8 +219,8 @@ function sendOrder() {
 
         <div v-else-if="step === 'pay'" class="drawer__pay">
           <ul class="pay__summary">
-            <li v-for="item in detailed" :key="item.id" class="pay__line">
-              <span class="pay__name">{{ item.name }} × {{ item.qty }}</span>
+            <li v-for="item in detailed" :key="`${item.id}-${item.color}`" class="pay__line">
+              <span class="pay__name">{{ lineLabel(item) }} × {{ item.qty }}</span>
               <span class="pay__price">{{ fmt.format(item.price * item.qty) }}</span>
             </li>
             <li class="pay__line">
@@ -288,7 +290,7 @@ function sendOrder() {
           </div>
 
           <ul v-else class="drawer__list">
-            <li v-for="item in detailed" :key="item.id" class="line">
+            <li v-for="item in detailed" :key="`${item.id}-${item.color}`" class="line">
               <div class="line__media ph" :class="item.tone">
                 <img v-if="item.image" :src="item.image" :alt="item.name" class="line__img" />
               </div>
@@ -302,6 +304,7 @@ function sendOrder() {
                   </button>
                 </div>
                 <p class="line__price">{{ fmt.format(item.price) }}</p>
+                <p v-if="item.color" class="line__color">Color: {{ item.color }}</p>
                 <div class="line__qty">
                   <button aria-label="Reducir cantidad" @click="setQty(item, item.qty - 1)">−</button>
                   <span>{{ item.qty }}</span>
@@ -476,6 +479,14 @@ function sendOrder() {
   font-size: 14px;
   letter-spacing: 0.06em;
   color: var(--c-ink-soft);
+}
+
+.line__color {
+  margin-top: 4px;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--c-ink);
 }
 
 .line__qty {

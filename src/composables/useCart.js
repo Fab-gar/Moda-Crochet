@@ -10,13 +10,19 @@ function sanitize(list) {
   for (const item of list) {
     if (!item || typeof item !== 'object') continue
     const id = typeof item.id === 'string' ? item.id : null
-    if (!id || seen.has(id)) continue
+    if (!id) continue
     const product = products.find((p) => p.id === id)
     if (!product) continue
+    const color = product.colors?.length
+      ? product.colors.find((c) => c.name === item.color && c.available)?.name ?? null
+      : null
+    if (product.colors?.length && !color) continue
+    const key = `${id}|${color ?? ''}`
+    if (seen.has(key)) continue
     const qty = Math.floor(Number(item.qty))
     if (!Number.isFinite(qty) || qty < 1) continue
-    seen.add(id)
-    out.push({ id, qty: Math.min(qty, product.stock ?? 99) })
+    seen.add(key)
+    out.push({ id, color, qty: Math.min(qty, product.stock ?? 99) })
   }
   return out
 }
@@ -31,7 +37,7 @@ function load() {
 }
 
 const state = reactive({
-  items: load(), // [{ id, qty }]
+  items: load(), // [{ id, color, qty }]
   open: false,
 })
 
@@ -58,7 +64,7 @@ export function useCart() {
     state.items
       .map((item) => {
         const product = products.find((p) => p.id === item.id)
-        return product ? { ...product, qty: item.qty } : null
+        return product ? { ...product, color: item.color ?? null, qty: item.qty } : null
       })
       .filter(Boolean),
   )
@@ -66,28 +72,40 @@ export function useCart() {
   const count = computed(() => state.items.reduce((n, i) => n + i.qty, 0))
   const subtotal = computed(() => detailed.value.reduce((sum, p) => sum + p.price * p.qty, 0))
 
-  function addItem(product, qty = 1) {
-    const existing = state.items.find((i) => i.id === product.id)
+  function addItem(product, qty = 1, color) {
+    let c = null
+    if (product.colors?.length) {
+      c =
+        product.colors.find((x) => x.name === color && x.available)?.name ??
+        product.colors.find((x) => x.available)?.name ??
+        null
+      if (!c) return
+    }
+    const existing = state.items.find((i) => i.id === product.id && (i.color ?? null) === c)
     if (existing) {
       existing.qty = Math.min(existing.qty + qty, product.stock ?? 99)
     } else {
-      state.items.push({ id: product.id, qty: Math.min(qty, product.stock ?? 99) })
+      state.items.push({ id: product.id, color: c, qty: Math.min(qty, product.stock ?? 99) })
     }
     state.open = true
   }
 
-  function setQty(product, qty) {
-    const item = state.items.find((i) => i.id === product.id)
-    if (!item) return
+  function setQty(item, qty) {
+    const line = state.items.find(
+      (i) => i.id === item.id && (i.color ?? null) === (item.color ?? null),
+    )
+    if (!line) return
     if (qty <= 0) {
-      removeItem(product)
+      removeItem(item)
       return
     }
-    item.qty = Math.min(qty, product.stock ?? 99)
+    line.qty = Math.min(qty, item.stock ?? 99)
   }
 
-  function removeItem(product) {
-    const idx = state.items.findIndex((i) => i.id === product.id)
+  function removeItem(item) {
+    const idx = state.items.findIndex(
+      (i) => i.id === item.id && (i.color ?? null) === (item.color ?? null),
+    )
     if (idx !== -1) state.items.splice(idx, 1)
   }
 

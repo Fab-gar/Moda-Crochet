@@ -22,6 +22,7 @@ watch(
 const qty = ref(1)
 const added = ref(false)
 const gallery = ref([])
+const selectedColor = ref(null)
 
 watch(
   product,
@@ -30,9 +31,13 @@ watch(
     added.value = false
     if (!p) return
     gallery.value = (p.images ?? [p.image]).filter(Boolean)
+    selectedColor.value = p.colors?.find((c) => c.available)?.name ?? null
   },
   { immediate: true },
 )
+
+const soldOut = computed(() => !!product.value?.colors?.length && !selectedColor.value)
+const canAdd = computed(() => !!product.value && !soldOut.value)
 
 const related = computed(() =>
   product.value
@@ -43,8 +48,8 @@ const related = computed(() =>
 const fmt = new Intl.NumberFormat('es-UY', { style: 'currency', currency: 'UYU', maximumFractionDigits: 0 })
 
 function add() {
-  if (!product.value || added.value) return
-  addItem(product.value, qty.value)
+  if (!canAdd.value || added.value) return
+  addItem(product.value, qty.value, selectedColor.value ?? undefined)
   added.value = true
   setTimeout(() => {
     added.value = false
@@ -93,6 +98,31 @@ function add() {
         <p class="eyebrow">{{ product.category }}</p>
         <h1 class="detail__name">{{ product.name }}</h1>
         <p class="detail__price">{{ fmt.format(product.price) }}</p>
+
+        <div v-if="product.colors?.length" class="detail__colors">
+          <p class="detail__colors-head">
+            <span>Color</span>
+            <strong>{{ selectedColor || 'Sin stock' }}</strong>
+          </p>
+          <div class="detail__swatches" role="radiogroup" aria-label="Elegir color">
+            <button
+              v-for="c in product.colors"
+              :key="c.name"
+              type="button"
+              role="radio"
+              class="detail__swatch"
+              :class="{ 'is-active': selectedColor === c.name, 'is-off': !c.available }"
+              :aria-checked="selectedColor === c.name"
+              :disabled="!c.available"
+              @click="selectedColor = c.name"
+            >
+              <span class="detail__swatch-dot" :style="{ background: c.hex }" aria-hidden="true"></span>
+              <span class="detail__swatch-name">{{ c.name }}</span>
+              <span v-if="!c.available" class="detail__swatch-off">Sin stock</span>
+            </button>
+          </div>
+        </div>
+
         <p class="detail__desc">{{ product.description }}</p>
 
         <dl class="detail__specs">
@@ -112,9 +142,9 @@ function add() {
             <span>{{ qty }}</span>
             <button aria-label="Aumentar" @click="qty = Math.min(product.stock, qty + 1)">+</button>
           </div>
-          <button class="btn detail__add" :class="{ 'is-added': added }" @click="add">
-            {{ added ? '✓ Añadido al carrito' : 'Añadir al carrito' }}
-            <span v-if="!added" class="btn__arrow">→</span>
+          <button class="btn detail__add" :class="{ 'is-added': added }" :disabled="!canAdd" @click="add">
+            {{ soldOut ? 'Sin stock' : added ? '✓ Añadido al carrito' : 'Añadir al carrito' }}
+            <span v-if="!added && !soldOut" class="btn__arrow">→</span>
           </button>
         </div>
 
@@ -235,6 +265,74 @@ function add() {
   font-size: 28px;
 }
 
+.detail__colors {
+  margin-top: 24px;
+}
+
+.detail__colors-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--c-ink-soft);
+  margin-bottom: 10px;
+}
+
+.detail__colors-head strong {
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  color: var(--c-ink);
+}
+
+.detail__swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.detail__swatch {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  border: 1px solid var(--c-line);
+  padding: 9px 14px;
+  font-size: 13px;
+  color: var(--c-ink);
+  transition: border-color 0.25s, opacity 0.25s;
+}
+
+.detail__swatch:hover:not(:disabled) {
+  border-color: var(--c-ink-soft);
+}
+
+.detail__swatch.is-active {
+  border-color: var(--c-ink);
+}
+
+.detail__swatch.is-off {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.detail__swatch-dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 0, 0, 0.16);
+  flex-shrink: 0;
+}
+
+.detail__swatch-off {
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #a04b3f;
+}
+
 .detail__desc {
   margin-top: 22px;
   font-size: 16px;
@@ -312,6 +410,14 @@ function add() {
   flex: 1;
   min-width: 220px;
   justify-content: center;
+}
+
+.detail__add:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  background: transparent;
+  border-color: var(--c-line);
+  color: var(--c-ink-soft);
 }
 
 .detail__add.is-added {

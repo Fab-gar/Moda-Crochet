@@ -13,6 +13,12 @@ export const products = [
       import.meta.env.BASE_URL + 'img/bandana-sage.jpg',
       import.meta.env.BASE_URL + 'img/hero-bandana-lima.jpg',
     ],
+    colors: [
+      { name: 'Rojo', hex: '#c0453a', available: true },
+      { name: 'Crema', hex: '#efe4d0', available: true },
+      { name: 'Sage', hex: '#b4bda0', available: true },
+      { name: 'Lima', hex: '#c2cf6f', available: true },
+    ],
     stock: 10,
     featured: true,
     description:
@@ -31,6 +37,11 @@ export const products = [
       import.meta.env.BASE_URL + 'img/pinza-rosa.jpg',
       import.meta.env.BASE_URL + 'img/pinzas-flores.jpg',
     ],
+    colors: [
+      { name: 'Rosa', hex: '#d9707f', available: true },
+      { name: 'Mostaza', hex: '#c68f33', available: true },
+      { name: 'Amarillo', hex: '#e6d878', available: true },
+    ],
     stock: 10,
     featured: false,
     description:
@@ -45,6 +56,7 @@ export const products = [
     category: 'Gorros y boinas',
     tone: 'ph--blue',
     image: import.meta.env.BASE_URL + 'img/gorro-rosa.jpg',
+    colors: [{ name: 'Rosa', hex: '#e5a2b2', available: true }],
     stock: 8,
     featured: true,
     description:
@@ -59,6 +71,7 @@ export const products = [
     category: 'Gorros y boinas',
     tone: 'ph--blue',
     image: import.meta.env.BASE_URL + 'img/gorro-rosa.jpg',
+    colors: [{ name: 'Rosa', hex: '#e5a2b2', available: true }],
     stock: 8,
     featured: false,
     description:
@@ -73,6 +86,7 @@ export const products = [
     category: 'Gorros y boinas',
     tone: 'ph--sand',
     image: import.meta.env.BASE_URL + 'img/boina-camel-chico.jpg',
+    colors: [{ name: 'Camel', hex: '#c69a6b', available: true }],
     stock: 8,
     featured: true,
     description:
@@ -87,6 +101,7 @@ export const products = [
     category: 'Gorros y boinas',
     tone: 'ph--sand',
     image: import.meta.env.BASE_URL + 'img/boina-camel-adulto.jpg',
+    colors: [{ name: 'Camel', hex: '#c69a6b', available: true }],
     stock: 8,
     featured: false,
     description:
@@ -107,6 +122,12 @@ export const products = [
       import.meta.env.BASE_URL + 'img/colgante-moños.jpg',
       import.meta.env.BASE_URL + 'img/hero-tote-colgante.jpg',
     ],
+    colors: [
+      { name: 'Morado', hex: '#7b67b3', available: true },
+      { name: 'Rosa', hex: '#e58aa0', available: true },
+      { name: 'Rojo', hex: '#cd4036', available: true },
+      { name: 'Blanco', hex: '#f1ebdf', available: true },
+    ],
     stock: 20,
     featured: true,
     description:
@@ -121,6 +142,10 @@ export const products = [
     category: 'Accesorios',
     tone: 'ph--blue',
     image: import.meta.env.BASE_URL + 'img/scrunchies-duo.jpg',
+    colors: [
+      { name: 'Violeta', hex: '#8a7cc7', available: true },
+      { name: 'Amarillo', hex: '#e9d95f', available: false },
+    ],
     stock: 15,
     featured: false,
     description:
