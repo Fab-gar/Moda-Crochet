@@ -1,16 +1,13 @@
 <script setup>
-import { ref, reactive, computed } from 'vue'
+import { ref, reactive, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { useAdmin, slugify } from '../composables/useAdmin.js'
-import { products, categories } from '../data/content.js'
+import { useAuth } from '../composables/useAuth.js'
+import { slugify, resizeJpeg } from '../lib/util.js'
+import { saveProduct, needsSeed, seedCatalog } from '../lib/backend.js'
+import { products, categories, seedProducts, reloadCatalog } from '../data/content.js'
 
 const router = useRouter()
-const { state, hasToken, logout, saveToken, publishProduct } = useAdmin()
-
-if (!state.authed) router.replace('/ingresar')
-
-const tokenInput = ref('')
-const showTokenBox = ref(!state.token)
+const { authed, logout } = useAuth()
 
 const form = reactive({
   name: '',
@@ -29,6 +26,8 @@ const fileInput = ref(null)
 const step = ref('')
 const status = ref('')
 const message = ref('')
+const showSeed = ref(false)
+const seeding = ref(false)
 
 const valid = computed(
   () =>
@@ -38,6 +37,28 @@ const valid = computed(
     form.description.trim() &&
     form.imageFile,
 )
+
+onMounted(async () => {
+  showSeed.value = await needsSeed().catch(() => false)
+})
+
+async function doSeed() {
+  status.value = ''
+  message.value = ''
+  seeding.value = true
+  try {
+    await seedCatalog(seedProducts)
+    await reloadCatalog()
+    showSeed.value = false
+    status.value = 'ok'
+    message.value = '✓ Catálogo cargado con los 8 productos.'
+  } catch {
+    status.value = 'error'
+    message.value = 'No se pudo cargar el catálogo. Probá de nuevo.'
+  } finally {
+    seeding.value = false
+  }
+}
 
 function onImage(e) {
   const file = e.target.files?.[0]
@@ -79,12 +100,6 @@ function resetForm() {
 async function submit() {
   status.value = ''
   message.value = ''
-  if (!state.token) {
-    showTokenBox.value = true
-    status.value = 'error'
-    message.value = 'Conectá tu clave de GitHub para poder publicar.'
-    return
-  }
   if (!valid.value) {
     status.value = 'error'
     message.value = 'Completá nombre, precio, categoría, descripción y elegí una foto.'
@@ -102,33 +117,47 @@ async function submit() {
   }
   step.value = 'Publicando…'
   try {
-    await publishProduct({ ...form }, (s) => (step.value = s))
+    const slug = slugify(form.name)
+    const photo = form.imageFile ? await resizeJpeg(form.imageFile) : null
+    const fields = {
+      id: slug,
+      slug,
+      name: form.name.trim(),
+      price: Number(form.price),
+      category: form.category.trim(),
+      description: form.description.trim(),
+      stock: Number(form.stock) > 0 ? Number(form.stock) : 10,
+      details: {},
+      tone: 'ph--sand',
+      featured: false,
+    }
+    if (form.colors.length) {
+      fields.colors = form.colors.map((c) => ({
+        name: c.name.trim(),
+        hex: c.hex || '#c69a6b',
+        available: c.available !== false,
+      }))
+    }
+    await saveProduct(fields, photo)
     status.value = 'ok'
-    message.value = `✓ «${form.name.trim()}» publicado. Aparecerá en el sitio en ~1 minuto.`
-    step.value = ''
+    message.value = `✓ «${fields.name}» publicado en el catálogo.`
     resetForm()
+    showSeed.value = await needsSeed().catch(() => false)
   } catch (e) {
     status.value = 'error'
     message.value = e.message || 'No se pudo publicar. Probá de nuevo.'
+  } finally {
     step.value = ''
   }
 }
 
-function connectToken() {
-  if (!tokenInput.value.trim()) return
-  saveToken(tokenInput.value)
-  tokenInput.value = ''
-  showTokenBox.value = false
-}
-
 function doLogout() {
-  logout()
-  router.replace('/ingresar')
+  logout().then(() => router.replace('/ingresar'))
 }
 </script>
 
 <template>
-  <div v-if="state.authed" class="admin page">
+  <div v-if="authed" class="admin page">
     <section class="admin__head container">
       <div>
         <p class="eyebrow">Administración</p>
@@ -138,39 +167,16 @@ function doLogout() {
     </section>
 
     <section class="admin__body container">
-      <div v-if="!hasToken || showTokenBox" class="admin__token">
-        <p class="admin__token-title">Conectar con GitHub</p>
-        <p class="admin__token-hint">
-          Creá una clave en
-          <a href="https://github.com/settings/tokens" target="_blank" rel="noopener">github.com/settings/tokens</a>
-          (clásica, con permiso <strong>repo</strong>) y pegala acá. Se guarda solo en este navegador.
+      <div v-if="showSeed" class="admin__seed">
+        <p class="admin__seed-title">Catálogo vacío</p>
+        <p class="admin__seed-hint">
+          Cargá los 8 productos de ejemplo para empezar. Después podés editarlos o agregar los
+          tuyos con el formulario de abajo.
         </p>
-        <div class="admin__token-row">
-          <input
-            v-model="tokenInput"
-            type="password"
-            class="admin__token-input"
-            placeholder="ghp_…"
-            autocomplete="off"
-          />
-          <button class="btn admin__token-btn" type="button" :disabled="!tokenInput.trim()" @click="connectToken">
-            Conectar
-          </button>
-        </div>
-        <button
-          v-if="hasToken"
-          class="admin__token-cancel"
-          type="button"
-          @click="showTokenBox = false"
-        >
-          Cancelar
+        <button class="btn admin__seed-btn" type="button" :disabled="seeding" @click="doSeed">
+          {{ seeding ? 'Cargando…' : 'Sembrar catálogo' }}
         </button>
       </div>
-
-      <p v-else class="admin__connected">
-        ✓ Conectado a GitHub
-        <button type="button" @click="showTokenBox = true">Cambiar clave</button>
-      </p>
 
       <form class="admin__form" @submit.prevent="submit">
         <div class="admin__grid">
@@ -308,89 +314,35 @@ function doLogout() {
   max-width: 640px;
 }
 
-.admin__token {
+.admin__seed {
   border: 1px solid var(--c-line);
   background: var(--c-panel-soft);
   padding: 22px;
   margin-bottom: 34px;
 }
 
-.admin__token-title {
+.admin__seed-title {
   font-size: 12px;
   letter-spacing: 0.18em;
   text-transform: uppercase;
 }
 
-.admin__token-hint {
+.admin__seed-hint {
   margin-top: 10px;
   font-size: 13px;
   line-height: 1.6;
   color: var(--c-ink-soft);
 }
 
-.admin__token-hint a {
-  color: var(--c-ink);
-}
-
-.admin__token-row {
+.admin__seed-btn {
   margin-top: 16px;
-  display: flex;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.admin__token-input {
-  flex: 1;
-  min-width: 220px;
-  font: inherit;
-  font-size: 15px;
-  color: var(--c-ink);
-  background: transparent;
-  border: 0;
-  border-bottom: 1px solid var(--c-line);
-  padding: 9px 2px;
-}
-
-.admin__token-input:focus {
-  outline: none;
-  border-color: var(--c-ink);
-}
-
-.admin__token-btn {
   padding: 11px 20px;
   font-size: 11px;
 }
 
-.admin__token-btn:disabled {
+.admin__seed-btn:disabled {
   opacity: 0.45;
   cursor: not-allowed;
-}
-
-.admin__token-cancel {
-  margin-top: 14px;
-  font-size: 11px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--c-ink-soft);
-  border-bottom: 1px solid var(--c-line);
-  padding-bottom: 3px;
-}
-
-.admin__connected {
-  font-size: 13px;
-  letter-spacing: 0.08em;
-  color: var(--c-ink-soft);
-  margin-bottom: 34px;
-}
-
-.admin__connected button {
-  margin-left: 12px;
-  font-size: 11px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--c-ink);
-  border-bottom: 1px solid var(--c-line);
-  padding-bottom: 3px;
 }
 
 .admin__grid {

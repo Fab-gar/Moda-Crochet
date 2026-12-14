@@ -1,25 +1,25 @@
 <script setup>
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { useAdmin } from '../composables/useAdmin.js'
+import { useAuth } from '../composables/useAuth.js'
 
 const router = useRouter()
-const { state, login } = useAdmin()
+const { login } = useAuth()
 
-if (state.authed) router.replace('/admin')
-
+const email = ref('')
 const password = ref('')
 const error = ref('')
 const loading = ref(false)
 
 async function submit() {
-  if (loading.value || !password.value) return
+  if (loading.value || !email.value.trim() || !password.value) return
   error.value = ''
   loading.value = true
   try {
-    const ok = await login(password.value)
-    if (ok) router.replace('/admin')
-    else error.value = 'Contraseña incorrecta.'
+    await login(email.value, password.value)
+    router.replace('/admin')
+  } catch (e) {
+    error.value = e.message || 'No se pudo entrar. Probá de nuevo.'
   } finally {
     loading.value = false
   }
@@ -35,6 +35,16 @@ async function submit() {
 
       <form class="login__form" @submit.prevent="submit">
         <div class="field">
+          <label for="admin-email">Email</label>
+          <input
+            id="admin-email"
+            v-model="email"
+            type="email"
+            autocomplete="username"
+            placeholder="tu@email.com"
+          />
+        </div>
+        <div class="field">
           <label for="admin-pass">Contraseña</label>
           <input
             id="admin-pass"
@@ -45,7 +55,11 @@ async function submit() {
           />
         </div>
         <p v-if="error" class="login__error" role="alert">{{ error }}</p>
-        <button class="btn login__btn" type="submit" :disabled="loading || !password">
+        <button
+          class="btn login__btn"
+          type="submit"
+          :disabled="loading || !email.trim() || !password"
+        >
           {{ loading ? 'Entrando…' : 'Entrar' }}
           <span v-if="!loading" class="btn__arrow">→</span>
         </button>

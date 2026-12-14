@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import ProductCard from '../components/ProductCard.vue'
 import { products } from '../data/content.js'
 import { useCart } from '../composables/useCart.js'
+import { resolveImg } from '../composables/usePhotos.js'
 
 const route = useRoute()
 const router = useRouter()
@@ -26,12 +27,20 @@ const selectedColor = ref(null)
 
 watch(
   product,
-  (p) => {
+  async (p) => {
     qty.value = 1
     added.value = false
-    if (!p) return
-    gallery.value = (p.images ?? [p.image]).filter(Boolean)
+    if (!p) {
+      gallery.value = []
+      selectedColor.value = null
+      return
+    }
     selectedColor.value = p.colors?.find((c) => c.available)?.name ?? null
+    const raw = (p.images ?? [p.image]).filter(Boolean)
+    gallery.value = []
+    const resolved = await Promise.all(raw.map((u) => resolveImg(u).catch(() => '')))
+    if (product.value !== p) return
+    gallery.value = resolved.filter(Boolean)
   },
   { immediate: true },
 )
@@ -71,7 +80,7 @@ function add() {
       <div class="detail__gallery">
         <div class="detail__main ph" :class="product.tone">
           <img
-            v-if="product.image"
+            v-if="gallery[0]"
             :src="gallery[0]"
             :alt="product.name"
             class="detail__img"

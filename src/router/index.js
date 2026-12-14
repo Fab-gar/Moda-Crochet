@@ -1,4 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { loadCatalog } from '../data/content.js'
+import { authReady, useAuth } from '../composables/useAuth.js'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -18,6 +20,20 @@ const router = createRouter({
     if (to.path === from.path) return false
     return { top: 0, behavior: 'smooth' }
   },
+})
+
+let catalogReady = false
+
+router.beforeEach(async (to) => {
+  if (!catalogReady) {
+    catalogReady = true
+    await loadCatalog()
+  }
+  await authReady
+  const { authed } = useAuth()
+  if (to.path === '/admin' && !authed.value) return '/ingresar'
+  if (to.path === '/ingresar' && authed.value) return '/admin'
+  return true
 })
 
 router.afterEach((to) => {

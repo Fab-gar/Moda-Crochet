@@ -3,13 +3,13 @@ import { ref, watch, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute } from 'vue-router'
 import { useCart } from '../composables/useCart.js'
 import { useMenu } from '../composables/useMenu.js'
-import { useAdmin } from '../composables/useAdmin.js'
+import { useAuth } from '../composables/useAuth.js'
 
 const route = useRoute()
 const scrolled = ref(false)
 const { count, open: openCart } = useCart()
 const { menu, close: closeMenu, toggle: toggleMenu } = useMenu()
-const { state: admin } = useAdmin()
+const { authed } = useAuth()
 
 const isHome = computed(() => route.path === '/')
 
@@ -56,7 +56,7 @@ watch(
       <RouterLink to="/contacto">Contacto</RouterLink>
     </nav>
 
-    <RouterLink v-if="!admin.authed" to="/ingresar" class="nav__login">Ingresar</RouterLink>
+    <RouterLink v-if="!authed" to="/ingresar" class="nav__login">Ingresar</RouterLink>
     <RouterLink v-else to="/admin" class="nav__admin">Ingresar producto</RouterLink>
 
     <button

@@ -1,6 +1,23 @@
-import extraProducts from './extra-products.json'
+import { reactive, computed } from 'vue'
+import { loadRemote } from '../lib/backend.js'
 
-export const products = [
+const BASE = import.meta.env.BASE_URL
+
+function rel(url) {
+  if (!url) return ''
+  if (/^(https?:|data:|fp:)/.test(url)) return url
+  return BASE + String(url).replace(/^\//, '')
+}
+
+function norm(p) {
+  const out = { ...p, image: rel(p.image) }
+  if (p.images) out.images = p.images.map(rel)
+  return out
+}
+
+// Semilla embebida: se muestra mientras Firestore esté vacío (sin sembrar)
+// o si el backend no responde. Las rutas son relativas; rel() agrega el BASE_URL.
+export const seedProducts = [
   {
     id: 'bandanas',
     slug: 'bandanas',
@@ -8,12 +25,12 @@ export const products = [
     price: 350,
     category: 'Accesorios',
     tone: 'ph--sand',
-    image: import.meta.env.BASE_URL + 'img/bandana-roja-crema.jpg',
+    image: 'img/bandana-roja-crema.jpg',
     images: [
-      import.meta.env.BASE_URL + 'img/bandana-roja-crema.jpg',
-      import.meta.env.BASE_URL + 'img/bandana-modelo.jpg',
-      import.meta.env.BASE_URL + 'img/bandana-sage.jpg',
-      import.meta.env.BASE_URL + 'img/hero-bandana-lima.jpg',
+      'img/bandana-roja-crema.jpg',
+      'img/bandana-modelo.jpg',
+      'img/bandana-sage.jpg',
+      'img/hero-bandana-lima.jpg',
     ],
     colors: [
       { name: 'Rojo', hex: '#c0453a', available: true },
@@ -34,11 +51,8 @@ export const products = [
     price: 200,
     category: 'Accesorios',
     tone: 'ph--dark',
-    image: import.meta.env.BASE_URL + 'img/pinza-rosa.jpg',
-    images: [
-      import.meta.env.BASE_URL + 'img/pinza-rosa.jpg',
-      import.meta.env.BASE_URL + 'img/pinzas-flores.jpg',
-    ],
+    image: 'img/pinza-rosa.jpg',
+    images: ['img/pinza-rosa.jpg', 'img/pinzas-flores.jpg'],
     colors: [
       { name: 'Rosa', hex: '#d9707f', available: true },
       { name: 'Mostaza', hex: '#c68f33', available: true },
@@ -57,7 +71,7 @@ export const products = [
     price: 350,
     category: 'Gorros y boinas',
     tone: 'ph--blue',
-    image: import.meta.env.BASE_URL + 'img/gorro-rosa.jpg',
+    image: 'img/gorro-rosa.jpg',
     colors: [{ name: 'Rosa', hex: '#e5a2b2', available: true }],
     stock: 8,
     featured: true,
@@ -72,7 +86,7 @@ export const products = [
     price: 450,
     category: 'Gorros y boinas',
     tone: 'ph--blue',
-    image: import.meta.env.BASE_URL + 'img/gorro-rosa.jpg',
+    image: 'img/gorro-rosa.jpg',
     colors: [{ name: 'Rosa', hex: '#e5a2b2', available: true }],
     stock: 8,
     featured: false,
@@ -87,7 +101,7 @@ export const products = [
     price: 300,
     category: 'Gorros y boinas',
     tone: 'ph--sand',
-    image: import.meta.env.BASE_URL + 'img/boina-camel-chico.jpg',
+    image: 'img/boina-camel-chico.jpg',
     colors: [{ name: 'Camel', hex: '#c69a6b', available: true }],
     stock: 8,
     featured: true,
@@ -102,7 +116,7 @@ export const products = [
     price: 400,
     category: 'Gorros y boinas',
     tone: 'ph--sand',
-    image: import.meta.env.BASE_URL + 'img/boina-camel-adulto.jpg',
+    image: 'img/boina-camel-adulto.jpg',
     colors: [{ name: 'Camel', hex: '#c69a6b', available: true }],
     stock: 8,
     featured: false,
@@ -117,12 +131,12 @@ export const products = [
     price: 80,
     category: 'Accesorios',
     tone: 'ph--sage',
-    image: import.meta.env.BASE_URL + 'img/colgantes-flores.jpg',
+    image: 'img/colgantes-flores.jpg',
     images: [
-      import.meta.env.BASE_URL + 'img/colgantes-flores.jpg',
-      import.meta.env.BASE_URL + 'img/colgante-moño-rosa.jpg',
-      import.meta.env.BASE_URL + 'img/colgante-moños.jpg',
-      import.meta.env.BASE_URL + 'img/hero-tote-colgante.jpg',
+      'img/colgantes-flores.jpg',
+      'img/colgante-moño-rosa.jpg',
+      'img/colgante-moños.jpg',
+      'img/hero-tote-colgante.jpg',
     ],
     colors: [
       { name: 'Morado', hex: '#7b67b3', available: true },
@@ -143,7 +157,7 @@ export const products = [
     price: 100,
     category: 'Accesorios',
     tone: 'ph--blue',
-    image: import.meta.env.BASE_URL + 'img/scrunchies-duo.jpg',
+    image: 'img/scrunchies-duo.jpg',
     colors: [
       { name: 'Violeta', hex: '#8a7cc7', available: true },
       { name: 'Amarillo', hex: '#e9d95f', available: false },
@@ -156,18 +170,32 @@ export const products = [
   },
 ]
 
-for (const p of extraProducts) {
-  products.push({
-    stock: 10,
-    tone: 'ph--sand',
-    featured: false,
-    details: {},
-    ...p,
-    image: p.image && !p.image.startsWith('http') ? import.meta.env.BASE_URL + p.image.replace(/^\//, '') : p.image || '',
-  })
+export const products = reactive(seedProducts.map(norm))
+
+let loaded = false
+
+export async function loadCatalog() {
+  if (loaded) return
+  loaded = true
+  try {
+    const remote = await loadRemote()
+    if (remote && (remote.products.length > 0 || remote.seeded)) {
+      const list = [...remote.products]
+        .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
+        .map(norm)
+      products.splice(0, products.length, ...list)
+    }
+  } catch {
+    // sin backend: queda la semilla embebida
+  }
 }
 
-export const categories = [...new Set(products.map((p) => p.category))]
+export async function reloadCatalog() {
+  loaded = false
+  await loadCatalog()
+}
+
+export const categories = computed(() => [...new Set(products.map((p) => p.category))])
 
 export const encargos = [
   {

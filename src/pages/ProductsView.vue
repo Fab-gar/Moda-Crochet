@@ -5,7 +5,7 @@ import { products, categories } from '../data/content.js'
 
 const PAGE_SIZE = 8
 
-const filters = ['Todo', ...categories]
+const filters = computed(() => ['Todo', ...categories.value])
 const active = ref('Todo')
 const page = ref(1)
 

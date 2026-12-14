@@ -1,6 +1,7 @@
 <script setup>
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import { useCart } from '../composables/useCart.js'
+import { resolveImg } from '../composables/usePhotos.js'
 
 const props = defineProps({
   product: { type: Object, required: true },
@@ -8,6 +9,22 @@ const props = defineProps({
 
 const { addItem } = useCart()
 const added = ref(false)
+const src = ref('')
+
+watch(
+  () => props.product.image,
+  (url) => {
+    src.value = ''
+    resolveImg(url)
+      .then((u) => {
+        src.value = u
+      })
+      .catch(() => {
+        src.value = ''
+      })
+  },
+  { immediate: true },
+)
 
 const fmt = new Intl.NumberFormat('es-UY', { style: 'currency', currency: 'UYU', maximumFractionDigits: 0 })
 
@@ -25,8 +42,8 @@ function add() {
   <article class="card">
     <RouterLink :to="`/productos/${product.slug}`" class="card__media ph" :class="product.tone">
       <img
-        v-if="product.image"
-        :src="product.image"
+        v-if="src"
+        :src="src"
         :alt="product.name"
         class="card__img"
         loading="lazy"
