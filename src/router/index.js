@@ -9,6 +9,8 @@ const router = createRouter({
     { path: '/encargos', name: 'encargos', component: () => import('../pages/EncargosView.vue'), meta: { title: 'Encargos' } },
     { path: '/sobre-mi', name: 'sobre-mi', component: () => import('../pages/AboutView.vue'), meta: { title: 'Sobre mí' } },
     { path: '/contacto', name: 'contacto', component: () => import('../pages/ContactView.vue'), meta: { title: 'Contacto' } },
+    { path: '/ingresar', name: 'ingresar', component: () => import('../pages/AdminLoginView.vue'), meta: { title: 'Ingresar' } },
+    { path: '/admin', name: 'admin', component: () => import('../pages/AdminView.vue'), meta: { title: 'Ingresar producto' } },
     { path: '/:pathMatch(.*)*', redirect: '/' },
   ],
   scrollBehavior(to, from, saved) {

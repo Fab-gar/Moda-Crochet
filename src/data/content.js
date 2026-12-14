@@ -1,3 +1,5 @@
+import extraProducts from './extra-products.json'
+
 export const products = [
   {
     id: 'bandanas',
@@ -154,7 +156,18 @@ export const products = [
   },
 ]
 
-export const categories = ['Accesorios', 'Gorros y boinas']
+for (const p of extraProducts) {
+  products.push({
+    stock: 10,
+    tone: 'ph--sand',
+    featured: false,
+    details: {},
+    ...p,
+    image: p.image && !p.image.startsWith('http') ? import.meta.env.BASE_URL + p.image.replace(/^\//, '') : p.image || '',
+  })
+}
+
+export const categories = [...new Set(products.map((p) => p.category))]
 
 export const encargos = [
   {
