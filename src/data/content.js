@@ -7,6 +7,12 @@ export const products = [
     category: 'Accesorios',
     tone: 'ph--sand',
     image: import.meta.env.BASE_URL + 'img/bandana-roja-crema.jpg',
+    images: [
+      import.meta.env.BASE_URL + 'img/bandana-roja-crema.jpg',
+      import.meta.env.BASE_URL + 'img/bandana-modelo.jpg',
+      import.meta.env.BASE_URL + 'img/bandana-sage.jpg',
+      import.meta.env.BASE_URL + 'img/hero-bandana-lima.jpg',
+    ],
     stock: 10,
     featured: true,
     description:
@@ -21,6 +27,10 @@ export const products = [
     category: 'Accesorios',
     tone: 'ph--dark',
     image: import.meta.env.BASE_URL + 'img/pinza-rosa.jpg',
+    images: [
+      import.meta.env.BASE_URL + 'img/pinza-rosa.jpg',
+      import.meta.env.BASE_URL + 'img/pinzas-flores.jpg',
+    ],
     stock: 10,
     featured: false,
     description:
@@ -91,6 +101,12 @@ export const products = [
     category: 'Accesorios',
     tone: 'ph--sage',
     image: import.meta.env.BASE_URL + 'img/colgantes-flores.jpg',
+    images: [
+      import.meta.env.BASE_URL + 'img/colgantes-flores.jpg',
+      import.meta.env.BASE_URL + 'img/colgante-moño-rosa.jpg',
+      import.meta.env.BASE_URL + 'img/colgante-moños.jpg',
+      import.meta.env.BASE_URL + 'img/hero-tote-colgante.jpg',
+    ],
     stock: 20,
     featured: true,
     description:

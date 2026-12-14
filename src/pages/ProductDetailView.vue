@@ -29,12 +29,7 @@ watch(
     qty.value = 1
     added.value = false
     if (!p) return
-    const others = products
-      .filter((x) => x.id !== p.id && x.category === p.category && x.image)
-      .map((x) => x.image)
-    gallery.value = [p.image, ...others, ...products.filter((x) => x.image).map((x) => x.image)]
-      .filter(Boolean)
-      .slice(0, 3)
+    gallery.value = (p.images ?? [p.image]).filter(Boolean)
   },
   { immediate: true },
 )
@@ -79,7 +74,7 @@ function add() {
           <span class="ph__label">{{ product.name }}</span>
           <span v-if="product.stock <= 3" class="detail__stock">Últimas unidades</span>
         </div>
-        <div class="detail__thumbs">
+        <div v-if="gallery.length > 1" class="detail__thumbs">
           <button
             v-for="(img, i) in gallery"
             :key="i"
