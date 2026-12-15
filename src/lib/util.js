@@ -7,18 +7,32 @@ export function slugify(name) {
     .replace(/^-+|-+$/g, '')
 }
 
-export function resizeJpeg(file, maxH = 1400, quality = 0.8) {
+const PHOTO_MIN_SIDE = 500
+const PHOTO_MAX_SIDE = 1400
+
+export function resizeJpeg(file, maxSide = PHOTO_MAX_SIDE, quality = 0.8) {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file)
     const img = new Image()
     img.onload = () => {
       URL.revokeObjectURL(url)
-      let w = img.naturalWidth
-      let h = img.naturalHeight
-      if (h > maxH) {
-        w = Math.round((w * maxH) / h)
-        h = maxH
+      const w0 = img.naturalWidth
+      const h0 = img.naturalHeight
+      if (!w0 || !h0) {
+        reject(new Error('No se pudo leer la imagen.'))
+        return
       }
+      if (Math.min(w0, h0) < PHOTO_MIN_SIDE) {
+        reject(
+          new Error(
+            `La imagen es muy chica (${w0}×${h0} px): subí una foto de al menos ${PHOTO_MIN_SIDE} px del lado más corto.`,
+          ),
+        )
+        return
+      }
+      const scale = Math.min(1, maxSide / w0, maxSide / h0)
+      const w = Math.round(w0 * scale)
+      const h = Math.round(h0 * scale)
       const cv = document.createElement('canvas')
       cv.width = w
       cv.height = h
