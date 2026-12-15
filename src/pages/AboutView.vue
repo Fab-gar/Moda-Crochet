@@ -105,7 +105,7 @@ const values = [
 
           <path d="M150 330 Q160 340 172 334" stroke="#6f7d4a" stroke-width="6" fill="none" stroke-linecap="round" />
         </svg>
-        <span class="ph__label">Flavia Minoni · Fundadora</span>
+        <span class="ph__label">Flavia Menoni · Fundadora</span>
       </div>
 
       <div class="about__body" v-reveal="{ delay: 120 }">

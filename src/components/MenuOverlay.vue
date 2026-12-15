@@ -30,7 +30,7 @@ defineEmits(['close'])
 
       <div class="overlay__meta">
         <a href="mailto:hola@theminimaldeco.com">hola@theminimaldeco.com</a>
-        <span>+598 99 123 456</span>
+        <span>+598 92 412 537</span>
       </div>
     </div>
   </Transition>

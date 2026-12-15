@@ -16,7 +16,7 @@
 
       <div class="footer__contact">
         <a href="mailto:hola@theminimaldeco.com">hola@theminimaldeco.com</a>
-        <a href="tel:+59899123456">+598 99 123 456</a>
+        <a href="tel:+59892412537">+598 92 412 537</a>
         <span>Salto, Uruguay</span>
       </div>
     </div>
