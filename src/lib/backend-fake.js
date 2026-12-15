@@ -149,3 +149,20 @@ export async function resolvePhoto(id) {
   if (!b64) throw new Error('Foto no encontrada.')
   return b64
 }
+
+export async function sendMessage(data) {
+  const d = db()
+  d.messages = d.messages || []
+  d.messages.push({ id: 'm' + Date.now(), ...data, created: Date.now() })
+  writeDb(d)
+}
+
+export async function listMessages() {
+  return [...(db().messages || [])].sort((a, b) => b.created - a.created)
+}
+
+export async function deleteMessage(id) {
+  const d = db()
+  d.messages = (d.messages || []).filter((m) => m.id !== id)
+  writeDb(d)
+}

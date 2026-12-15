@@ -3,7 +3,7 @@ import { ref, reactive, computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuth } from '../composables/useAuth.js'
 import { slugify, resizeJpeg } from '../lib/util.js'
-import { saveProduct, deleteProduct, needsSeed, seedCatalog } from '../lib/backend.js'
+import { saveProduct, deleteProduct, needsSeed, seedCatalog, listMessages, deleteMessage } from '../lib/backend.js'
 import { resolveImg } from '../composables/usePhotos.js'
 import { products, categories, seedProducts, reloadCatalog } from '../data/content.js'
 
@@ -58,8 +58,29 @@ const valid = computed(
     form.photos.length > 0,
 )
 
+const messages = ref([])
+const messagesError = ref('')
+
+async function loadMessages() {
+  try {
+    messages.value = await listMessages()
+    messagesError.value = ''
+  } catch {
+    messagesError.value = 'No se pudieron cargar los mensajes.'
+  }
+}
+
+async function removeMessage(m) {
+  if (!window.confirm(`¿Borrar el mensaje de ${m.name}?`)) return
+  await deleteMessage(m.id).catch(() => {})
+  await loadMessages()
+}
+
+const dateFmt = new Intl.DateTimeFormat('es-UY', { dateStyle: 'medium', timeStyle: 'short' })
+
 onMounted(async () => {
   showSeed.value = await needsSeed().catch(() => false)
+  loadMessages()
 })
 
 watch(
@@ -421,6 +442,27 @@ function doLogout() {
           </button>
         </div>
       </form>
+
+      <div class="admin__inbox">
+        <p class="admin__list-title">Mensajes de contacto · {{ messages.length }}</p>
+        <p v-if="messagesError" class="admin__message error">{{ messagesError }}</p>
+        <p v-else-if="!messages.length" class="admin__inbox-empty">Todavía no hay mensajes.</p>
+        <ul v-else class="admin__inbox-list">
+          <li v-for="m in messages" :key="m.id" class="admin__msg">
+            <div class="admin__msg-head">
+              <strong>{{ m.name }}</strong>
+              <span>{{ m.type }} · {{ dateFmt.format(m.created) }}</span>
+            </div>
+            <p class="admin__msg-body">{{ m.message }}</p>
+            <div class="admin__msg-acts">
+              <a :href="`mailto:${m.email}?subject=${encodeURIComponent('Re: ' + m.type)}`">
+                Responder a {{ m.email }}
+              </a>
+              <button type="button" class="admin__list-del" @click="removeMessage(m)">Borrar</button>
+            </div>
+          </li>
+        </ul>
+      </div>
     </section>
   </div>
 </template>
@@ -476,6 +518,67 @@ function doLogout() {
   top: 24px;
   max-height: calc(100vh - 48px);
   overflow-y: auto;
+}
+
+.admin__inbox {
+  grid-column: 1 / -1;
+  border: 1px solid var(--c-line);
+  background: var(--c-panel-soft);
+  padding: 22px;
+}
+
+.admin__inbox-empty {
+  font-size: 13px;
+  color: var(--c-ink-soft);
+}
+
+.admin__inbox-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+}
+
+.admin__msg {
+  padding: 16px 0;
+  border-top: 1px solid var(--c-line);
+}
+
+.admin__msg:first-child {
+  border-top: 0;
+}
+
+.admin__msg-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 16px;
+  font-size: 13px;
+}
+
+.admin__msg-head span {
+  color: var(--c-ink-soft);
+  font-size: 12px;
+}
+
+.admin__msg-body {
+  margin: 10px 0;
+  font-size: 14px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.admin__msg-acts {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+}
+
+.admin__msg-acts a {
+  text-decoration: underline;
+  overflow-wrap: anywhere;
 }
 
 @media (max-width: 900px) {

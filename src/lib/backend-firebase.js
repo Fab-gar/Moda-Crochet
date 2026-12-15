@@ -113,3 +113,24 @@ export async function resolvePhoto(id) {
   if (!snap.exists()) throw new Error('Foto no encontrada.')
   return snap.data().b64
 }
+
+export async function sendMessage({ name, email, type, message }) {
+  await addDoc(collection(db, 'messages'), {
+    name: String(name).slice(0, 100),
+    email: String(email).slice(0, 150),
+    type: String(type).slice(0, 60),
+    message: String(message).slice(0, 2000),
+    created: Date.now(),
+  })
+}
+
+export async function listMessages() {
+  const snap = await getDocs(collection(db, 'messages'))
+  return snap.docs
+    .map((d) => ({ id: d.id, ...d.data() }))
+    .sort((a, b) => (b.created ?? 0) - (a.created ?? 0))
+}
+
+export async function deleteMessage(id) {
+  await deleteDoc(doc(db, 'messages', id))
+}

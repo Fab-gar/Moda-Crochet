@@ -49,3 +49,15 @@ export async function deleteProduct(product) {
 export async function resolvePhoto(id) {
   return (await impl()).resolvePhoto(id)
 }
+
+export async function sendMessage(data) {
+  return (await impl()).sendMessage(data)
+}
+
+export async function listMessages() {
+  return (await impl()).listMessages()
+}
+
+export async function deleteMessage(id) {
+  return (await impl()).deleteMessage(id)
+}

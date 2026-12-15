@@ -36,6 +36,23 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // Formulario de contacto: cualquiera puede ENVIAR (con límites de tamaño),
+    // pero solo la administradora puede leer o borrar los mensajes.
+    match /messages/{msgId} {
+      allow create: if request.resource.data.keys().hasOnly(['name', 'email', 'type', 'message', 'created'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 100
+        && request.resource.data.email is string
+        && request.resource.data.email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$')
+        && request.resource.data.email.size() <= 150
+        && request.resource.data.type is string && request.resource.data.type.size() <= 60
+        && request.resource.data.message is string
+        && request.resource.data.message.size() > 0 && request.resource.data.message.size() <= 2000
+        && request.resource.data.created is number;
+      allow read, delete: if isAdmin();
+      allow update: if false;
+    }
+
     match /meta/{docId} {
       allow read: if true;
       allow write: if isAdmin();

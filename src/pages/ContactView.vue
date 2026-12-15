@@ -1,5 +1,6 @@
 <script setup>
 import { reactive, ref } from 'vue'
+import { sendMessage } from '../lib/backend.js'
 
 const form = reactive({
   name: '',
@@ -10,8 +11,11 @@ const form = reactive({
 
 const sent = ref(false)
 const error = ref('')
+const sending = ref(false)
+const website = ref('') // honeypot anti-spam: las personas no lo ven
 
-function submit() {
+async function submit() {
+  if (sending.value) return
   error.value = ''
   if (!form.name.trim() || !form.email.trim() || !form.message.trim()) {
     error.value = 'Por favor, completa nombre, email y mensaje.'
@@ -21,7 +25,30 @@ function submit() {
     error.value = 'El email no parece válido.'
     return
   }
-  sent.value = true
+  if (website.value) {
+    sent.value = true // bot: simulamos éxito sin enviar nada
+    return
+  }
+  const last = Number(localStorage.getItem('tmd-last-msg') || 0)
+  if (Date.now() - last < 30000) {
+    error.value = 'Esperá unos segundos antes de enviar otro mensaje.'
+    return
+  }
+  sending.value = true
+  try {
+    await sendMessage({
+      name: form.name.trim(),
+      email: form.email.trim(),
+      type: form.type,
+      message: form.message.trim(),
+    })
+    localStorage.setItem('tmd-last-msg', String(Date.now()))
+    sent.value = true
+  } catch {
+    error.value = 'No se pudo enviar. Probá de nuevo o escribinos por WhatsApp.'
+  } finally {
+    sending.value = false
+  }
 }
 
 function reset() {
@@ -68,6 +95,16 @@ function reset() {
 
       <div class="contact__form" v-reveal="{ delay: 120 }">
         <form v-if="!sent" novalidate @submit.prevent="submit">
+          <input
+            v-model="website"
+            type="text"
+            name="website"
+            tabindex="-1"
+            autocomplete="off"
+            aria-hidden="true"
+            style="position: absolute; left: -9999px; opacity: 0"
+          />
+
           <div class="field">
             <label for="name">Nombre</label>
             <input id="name" v-model="form.name" type="text" placeholder="Tu nombre" />
@@ -101,8 +138,8 @@ function reset() {
 
           <p v-if="error" class="form__error" role="alert">{{ error }}</p>
 
-          <button type="submit" class="btn">
-            Enviar mensaje <span class="btn__arrow">→</span>
+          <button type="submit" class="btn" :disabled="sending">
+            {{ sending ? 'Enviando…' : 'Enviar mensaje' }} <span class="btn__arrow">→</span>
           </button>
         </form>
 
