@@ -38,8 +38,12 @@ export async function seedCatalog(seed) {
   return (await impl()).seedCatalog(seed)
 }
 
-export async function saveProduct(fields, photoDataUrl) {
-  return (await impl()).saveProduct(fields, photoDataUrl)
+export async function saveProduct(fields, photoList = [], removedRefs = []) {
+  return (await impl()).saveProduct(fields, photoList, removedRefs)
+}
+
+export async function deleteProduct(product) {
+  return (await impl()).deleteProduct(product)
 }
 
 export async function resolvePhoto(id) {

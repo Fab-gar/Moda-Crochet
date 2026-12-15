@@ -256,7 +256,7 @@ const featured = products.filter((p) => p.featured)
 .work__grid {
   margin-top: clamp(40px, 6vw, 64px);
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
   gap: clamp(28px, 4vw, 48px);
 }
 

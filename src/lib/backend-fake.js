@@ -92,20 +92,56 @@ export async function seedCatalog(seed) {
   writeDb(d)
 }
 
-export async function saveProduct(fields, photoDataUrl) {
-  const d = db()
-  let image = ''
-  const images = []
-  if (photoDataUrl) {
-    const id = 'ph' + Date.now().toString(36)
-    d.photos[id] = photoDataUrl
-    image = 'fp:' + id
-    images.push(image)
+function photoId() {
+  return 'ph' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6)
+}
+
+function usedRefs(d) {
+  const used = new Set()
+  for (const p of d.products) {
+    for (const r of [p.image, ...(p.images ?? [])]) if (r) used.add(r)
   }
-  const product = { ...fields, image, images, order: Date.now() }
-  d.products.push(product)
+  return used
+}
+
+function dropPhotos(d, refs) {
+  const used = usedRefs(d)
+  for (const r of refs) {
+    if (r && r.startsWith('fp:') && !used.has(r)) delete d.photos[r.slice(3)]
+  }
+}
+
+// photoList: lista ordenada — 'data:...' (foto nueva) o ref existente (fp:/img/…).
+export async function saveProduct(fields, photoList = [], removedRefs = []) {
+  const d = db()
+  const images = photoList.map((item) => {
+    if (item.startsWith('data:')) {
+      const id = photoId()
+      d.photos[id] = item
+      return 'fp:' + id
+    }
+    return item
+  })
+  const product = { ...fields, image: images[0] ?? '', images }
+  const i = d.products.findIndex((p) => p.slug === fields.slug)
+  if (i >= 0) {
+    product.order = d.products[i].order ?? Date.now()
+    d.products[i] = product
+  } else {
+    product.order = Date.now()
+    d.products.push(product)
+  }
+  dropPhotos(d, removedRefs)
   writeDb(d)
   return product
+}
+
+export async function deleteProduct(product) {
+  const d = db()
+  const refs = [...new Set([product.image, ...(product.images ?? [])])]
+  d.products = d.products.filter((p) => p.slug !== product.slug)
+  dropPhotos(d, refs)
+  writeDb(d)
 }
 
 export async function resolvePhoto(id) {

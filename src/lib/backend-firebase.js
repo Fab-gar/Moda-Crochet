@@ -1,6 +1,16 @@
 import { initializeApp } from 'firebase/app'
 import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from 'firebase/auth'
-import { getFirestore, collection, doc, getDoc, getDocs, setDoc, addDoc, writeBatch } from 'firebase/firestore'
+import {
+  getFirestore,
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  setDoc,
+  addDoc,
+  deleteDoc,
+  writeBatch,
+} from 'firebase/firestore'
 import { firebaseConfig } from './firebase-config.js'
 
 const app = initializeApp(firebaseConfig)
@@ -47,21 +57,55 @@ export async function seedCatalog(seed) {
   await batch.commit()
 }
 
-export async function saveProduct(fields, photoDataUrl) {
-  let image = ''
-  const images = []
-  if (photoDataUrl) {
-    const ref = await addDoc(collection(db, 'photos'), {
-      b64: photoDataUrl,
-      slug: fields.slug,
-      created: Date.now(),
-    })
-    image = 'fp:' + ref.id
-    images.push(image)
+async function createPhoto(dataUrl, slug) {
+  const ref = await addDoc(collection(db, 'photos'), {
+    b64: dataUrl,
+    slug,
+    created: Date.now(),
+  })
+  return 'fp:' + ref.id
+}
+
+async function photoInUse(ref) {
+  const snap = await getDocs(collection(db, 'products'))
+  return snap.docs.some((d) => {
+    const p = d.data()
+    return [p.image, ...(p.images ?? [])].includes(ref)
+  })
+}
+
+async function removePhotos(refs) {
+  for (const r of refs) {
+    if (!r || !r.startsWith('fp:')) continue
+    if (await photoInUse(r)) continue
+    await deleteDoc(doc(db, 'photos', r.slice(3))).catch(() => {})
   }
-  const product = { ...fields, image, images, order: Date.now(), created: Date.now() }
+}
+
+// photoList: lista ordenada — 'data:...' (foto nueva) o ref existente (fp:/img/…).
+// removedRefs: refs que se quitaron del producto (se borran si ningún otro las usa).
+export async function saveProduct(fields, photoList = [], removedRefs = []) {
+  const images = []
+  for (const item of photoList) {
+    images.push(item.startsWith('data:') ? await createPhoto(item, fields.slug) : item)
+  }
+  const prev = await getDoc(doc(db, 'products', fields.slug))
+  const product = {
+    ...fields,
+    image: images[0] ?? '',
+    images,
+    order: prev.exists() ? (prev.data().order ?? Date.now()) : Date.now(),
+    created: prev.exists() ? (prev.data().created ?? Date.now()) : Date.now(),
+  }
   await setDoc(doc(db, 'products', fields.slug), product)
+  await removePhotos(removedRefs)
   return product
+}
+
+export async function deleteProduct(product) {
+  await deleteDoc(doc(db, 'products', product.slug))
+  const refs = [...new Set([product.image, ...(product.images ?? [])])]
+  await removePhotos(refs)
 }
 
 export async function resolvePhoto(id) {

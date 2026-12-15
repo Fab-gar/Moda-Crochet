@@ -1,13 +1,31 @@
 <script setup>
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuth } from '../composables/useAuth.js'
 import { slugify, resizeJpeg } from '../lib/util.js'
-import { saveProduct, needsSeed, seedCatalog } from '../lib/backend.js'
+import { saveProduct, deleteProduct, needsSeed, seedCatalog } from '../lib/backend.js'
+import { resolveImg } from '../composables/usePhotos.js'
 import { products, categories, seedProducts, reloadCatalog } from '../data/content.js'
 
+const BASE = import.meta.env.BASE_URL
 const router = useRouter()
 const { authed, logout } = useAuth()
+const fmt = new Intl.NumberFormat('es-UY', { style: 'currency', currency: 'UYU', maximumFractionDigits: 0 })
+
+// La reactividad guarda refs CRUDAS ('img/…', 'fp:…'); rel() solo aplica en lectura.
+function rawRef(u) {
+  if (!u) return ''
+  if (/^(https?:|data:|fp:)/.test(u)) return u
+  if (u.startsWith(BASE)) return u.slice(BASE.length)
+  return u.replace(/^\//, '')
+}
+
+async function previewOf(raw) {
+  if (!raw) return ''
+  if (raw.startsWith('fp:')) return resolveImg(raw).catch(() => '')
+  if (raw.startsWith('data:')) return raw
+  return BASE + raw.replace(/^\//, '')
+}
 
 const form = reactive({
   name: '',
@@ -15,19 +33,21 @@ const form = reactive({
   category: '',
   description: '',
   stock: 10,
-  imageFile: null,
+  photos: [],
   colors: [],
 })
 const colorName = ref('')
 const colorHex = ref('#c69a6b')
 const colorAvailable = ref(true)
-const imagePreview = ref('')
 const fileInput = ref(null)
 const step = ref('')
 const status = ref('')
 const message = ref('')
 const showSeed = ref(false)
 const seeding = ref(false)
+const editing = ref(null)
+const origRefs = ref([])
+const thumbs = ref({})
 
 const valid = computed(
   () =>
@@ -35,12 +55,22 @@ const valid = computed(
     Number(form.price) > 0 &&
     form.category.trim() &&
     form.description.trim() &&
-    form.imageFile,
+    form.photos.length > 0,
 )
 
 onMounted(async () => {
   showSeed.value = await needsSeed().catch(() => false)
 })
+
+watch(
+  () => products.map((p) => `${p.slug}:${p.image}`).join('|'),
+  async () => {
+    for (const p of products) {
+      thumbs.value[p.slug] = await previewOf(rawRef(p.image))
+    }
+  },
+  { immediate: true },
+)
 
 async function doSeed() {
   status.value = ''
@@ -60,11 +90,31 @@ async function doSeed() {
   }
 }
 
-function onImage(e) {
-  const file = e.target.files?.[0]
-  if (!file) return
-  form.imageFile = file
-  imagePreview.value = URL.createObjectURL(file)
+async function addPhotos(e) {
+  const files = Array.from(e.target.files || [])
+  e.target.value = ''
+  for (const file of files) {
+    try {
+      const dataUrl = await resizeJpeg(file)
+      form.photos.push({ dataUrl, url: dataUrl })
+      if (status.value === 'error') {
+        status.value = ''
+        message.value = ''
+      }
+    } catch (err) {
+      status.value = 'error'
+      message.value = err.message
+    }
+  }
+}
+
+function removePhoto(i) {
+  form.photos.splice(i, 1)
+}
+
+function makeMain(i) {
+  const [it] = form.photos.splice(i, 1)
+  form.photos.unshift(it)
 }
 
 function addColor() {
@@ -89,12 +139,37 @@ function resetForm() {
   form.category = ''
   form.description = ''
   form.stock = 10
-  form.imageFile = null
+  form.photos = []
   form.colors = []
   colorName.value = ''
   colorAvailable.value = true
-  imagePreview.value = ''
+  editing.value = null
+  origRefs.value = []
   if (fileInput.value) fileInput.value.value = ''
+}
+
+async function startEdit(p) {
+  editing.value = p.slug
+  form.name = p.name
+  form.price = String(p.price)
+  form.category = p.category
+  form.description = p.description
+  form.stock = p.stock ?? 10
+  form.colors = (p.colors ?? []).map((c) => ({ ...c }))
+  origRefs.value = (p.images?.length ? p.images : [p.image]).filter(Boolean).map(rawRef)
+  form.photos = []
+  for (const r of origRefs.value) {
+    form.photos.push({ ref: r, url: await previewOf(r) })
+  }
+  status.value = ''
+  message.value = ''
+  document.querySelector('.admin__form')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+
+function cancelEdit() {
+  resetForm()
+  status.value = ''
+  message.value = ''
 }
 
 async function submit() {
@@ -102,10 +177,11 @@ async function submit() {
   message.value = ''
   if (!valid.value) {
     status.value = 'error'
-    message.value = 'Completá nombre, precio, categoría, descripción y elegí una foto.'
+    message.value = 'Completá nombre, precio, categoría, descripción y agregá al menos una foto.'
     return
   }
-  if (products.some((p) => p.slug === slugify(form.name))) {
+  const slug = editing.value || slugify(form.name)
+  if (!editing.value && products.some((p) => p.slug === slug)) {
     status.value = 'error'
     message.value = 'Ya existe un producto con ese nombre.'
     return
@@ -115,10 +191,10 @@ async function submit() {
     message.value = 'Marcá al menos un color como disponible.'
     return
   }
-  step.value = 'Publicando…'
+  const isEdit = !!editing.value
+  step.value = isEdit ? 'Guardando…' : 'Publicando…'
   try {
-    const slug = slugify(form.name)
-    const photo = form.imageFile ? await resizeJpeg(form.imageFile) : null
+    const prev = products.find((p) => p.slug === slug)
     const fields = {
       id: slug,
       slug,
@@ -127,9 +203,9 @@ async function submit() {
       category: form.category.trim(),
       description: form.description.trim(),
       stock: Number(form.stock) > 0 ? Number(form.stock) : 10,
-      details: {},
-      tone: 'ph--sand',
-      featured: false,
+      details: prev?.details ?? {},
+      tone: prev?.tone ?? 'ph--sand',
+      featured: prev?.featured ?? false,
     }
     if (form.colors.length) {
       fields.colors = form.colors.map((c) => ({
@@ -138,16 +214,36 @@ async function submit() {
         available: c.available !== false,
       }))
     }
-    await saveProduct(fields, photo)
+    const photoList = form.photos.map((i) => i.ref ?? i.dataUrl)
+    const removedRefs = origRefs.value.filter((r) => !photoList.includes(r))
+    await saveProduct(fields, photoList, removedRefs)
+    await reloadCatalog()
     status.value = 'ok'
-    message.value = `✓ «${fields.name}» publicado en el catálogo.`
+    message.value = isEdit
+      ? `✓ «${fields.name}» actualizado.`
+      : `✓ «${fields.name}» publicado en el catálogo.`
     resetForm()
     showSeed.value = await needsSeed().catch(() => false)
   } catch (e) {
     status.value = 'error'
-    message.value = e.message || 'No se pudo publicar. Probá de nuevo.'
+    message.value = e.message || 'No se pudo guardar. Probá de nuevo.'
   } finally {
     step.value = ''
+  }
+}
+
+async function doDelete(p) {
+  if (!window.confirm(`¿Borrar «${p.name}» del catálogo?`)) return
+  try {
+    await deleteProduct(p)
+    await reloadCatalog()
+    if (editing.value === p.slug) resetForm()
+    showSeed.value = await needsSeed().catch(() => false)
+    status.value = 'ok'
+    message.value = `✓ «${p.name}» borrado.`
+  } catch {
+    status.value = 'error'
+    message.value = 'No se pudo borrar. Probá de nuevo.'
   }
 }
 
@@ -161,7 +257,7 @@ function doLogout() {
     <section class="admin__head container">
       <div>
         <p class="eyebrow">Administración</p>
-        <h1 class="admin__title">Ingresar producto</h1>
+        <h1 class="admin__title">{{ editing ? 'Editar producto' : 'Ingresar producto' }}</h1>
       </div>
       <button class="admin__logout" type="button" @click="doLogout">Cerrar sesión</button>
     </section>
@@ -176,6 +272,29 @@ function doLogout() {
         <button class="btn admin__seed-btn" type="button" :disabled="seeding" @click="doSeed">
           {{ seeding ? 'Cargando…' : 'Sembrar catálogo' }}
         </button>
+      </div>
+
+      <div v-if="products.length" class="admin__list">
+        <p class="admin__list-title">Tus productos · {{ products.length }}</p>
+        <ul class="admin__list-items">
+          <li
+            v-for="p in products"
+            :key="p.slug"
+            class="admin__list-item"
+            :class="{ 'is-editing': editing === p.slug }"
+          >
+            <span class="admin__list-thumb">
+              <img v-if="thumbs[p.slug]" :src="thumbs[p.slug]" alt="" />
+            </span>
+            <span class="admin__list-name">{{ p.name }}</span>
+            <span class="admin__list-price">{{ fmt.format(p.price) }}</span>
+            <span class="admin__list-cat">{{ p.category }}</span>
+            <span class="admin__list-acts">
+              <button type="button" class="admin__list-edit" @click="startEdit(p)">Editar</button>
+              <button type="button" class="admin__list-del" @click="doDelete(p)">Borrar</button>
+            </span>
+          </li>
+        </ul>
       </div>
 
       <form class="admin__form" @submit.prevent="submit">
@@ -253,21 +372,52 @@ function doLogout() {
             </ul>
           </div>
           <div class="field field--full">
-            <label for="p-img">Foto</label>
-            <input id="p-img" ref="fileInput" type="file" accept="image/*" @change="onImage" />
+            <label for="p-img">
+              Fotos <span class="field__hint">La primera es la principal · mínimo 500 px</span>
+            </label>
+            <div v-if="form.photos.length" class="admin__preview">
+              <div
+                v-for="(ph, i) in form.photos"
+                :key="i"
+                class="admin__photo"
+                :class="{ 'is-main': i === 0 }"
+              >
+                <img :src="ph.url" :alt="`Foto ${i + 1}`" />
+                <span v-if="i === 0" class="admin__photo-tag">Principal</span>
+                <span class="admin__photo-acts">
+                  <button
+                    v-if="i > 0"
+                    type="button"
+                    class="admin__photo-star"
+                    title="Hacer principal"
+                    @click="makeMain(i)"
+                  >
+                    ★
+                  </button>
+                  <button
+                    type="button"
+                    class="admin__photo-rm"
+                    title="Quitar foto"
+                    @click="removePhoto(i)"
+                  >
+                    ✕
+                  </button>
+                </span>
+              </div>
+            </div>
+            <input id="p-img" ref="fileInput" type="file" accept="image/*" multiple @change="addPhotos" />
           </div>
-        </div>
-
-        <div v-if="imagePreview" class="admin__preview">
-          <img :src="imagePreview" alt="Vista previa del producto" />
         </div>
 
         <p v-if="message" class="admin__message" :class="status" role="alert">{{ message }}</p>
 
         <div class="admin__actions">
           <button class="btn admin__submit" type="submit" :disabled="!!step">
-            {{ step || 'Publicar producto' }}
+            {{ step || (editing ? 'Guardar cambios' : 'Publicar producto') }}
             <span v-if="!step" class="btn__arrow">→</span>
+          </button>
+          <button v-if="editing" class="admin__cancel" type="button" @click="cancelEdit">
+            Cancelar
           </button>
         </div>
       </form>
@@ -311,7 +461,32 @@ function doLogout() {
 
 .admin__body {
   margin-top: clamp(32px, 5vw, 52px);
-  max-width: 640px;
+  display: grid;
+  grid-template-columns: minmax(300px, 5fr) minmax(0, 6fr);
+  gap: clamp(24px, 4vw, 48px);
+  align-items: start;
+}
+
+.admin__seed {
+  grid-column: 1 / -1;
+}
+
+.admin__list {
+  position: sticky;
+  top: 24px;
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+}
+
+@media (max-width: 900px) {
+  .admin__body {
+    grid-template-columns: 1fr;
+  }
+
+  .admin__list {
+    position: static;
+    max-height: none;
+  }
 }
 
 .admin__seed {
@@ -503,20 +678,215 @@ function doLogout() {
   color: #a04b3f;
 }
 
+.admin__list {
+  border: 1px solid var(--c-line);
+  background: var(--c-panel-soft);
+  padding: 22px;
+  margin-bottom: 34px;
+}
+
+.admin__list-title {
+  font-size: 12px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  margin-bottom: 14px;
+}
+
+.admin__list-items {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+}
+
+.admin__list-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 0;
+  border-top: 1px solid var(--c-line);
+}
+
+.admin__list-item:first-child {
+  border-top: 0;
+}
+
+.admin__list-item.is-editing {
+  background: rgba(198, 154, 107, 0.12);
+  box-shadow: inset 3px 0 0 var(--c-accent);
+  padding-left: 10px;
+}
+
+.admin__list-thumb {
+  width: 44px;
+  height: 55px;
+  flex: none;
+  border: 1px solid var(--c-line);
+  overflow: hidden;
+  background: var(--c-panel);
+}
+
+.admin__list-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.admin__list-name {
+  font-family: var(--font-display);
+  font-size: 17px;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin__list-price {
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.admin__list-cat {
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--c-ink-soft);
+  white-space: nowrap;
+}
+
+.admin__list-acts {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.admin__list-edit,
+.admin__list-del {
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  border: 1px solid var(--c-line);
+  background: transparent;
+  padding: 7px 12px;
+  cursor: pointer;
+  transition: all 0.25s;
+}
+
+.admin__list-edit:hover {
+  border-color: var(--c-ink);
+}
+
+.admin__list-del {
+  color: #a04b3f;
+}
+
+.admin__list-del:hover {
+  background: #a04b3f;
+  border-color: #a04b3f;
+  color: #fff;
+}
+
+.field__hint {
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--c-ink-soft);
+  font-size: 10px;
+  margin-left: 6px;
+}
+
 .admin__preview {
-  margin-top: 26px;
-  width: 150px;
-  aspect-ratio: 4 / 5;
+  margin-top: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.admin__photo {
   position: relative;
+  width: 110px;
+  aspect-ratio: 4 / 5;
   border: 1px solid var(--c-line);
 }
 
-.admin__preview img {
+.admin__photo.is-main {
+  border-color: var(--c-ink);
+}
+
+.admin__photo img {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
+  display: block;
+}
+
+.admin__photo-tag {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  z-index: 2;
+  background: var(--c-dark);
+  color: #fff;
+  font-size: 8px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  padding: 3px 6px;
+}
+
+.admin__photo-acts {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  z-index: 2;
+  display: flex;
+  gap: 4px;
+}
+
+.admin__photo-star,
+.admin__photo-rm {
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--c-ink);
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+.admin__photo-star:hover {
+  background: var(--c-dark);
+  color: #fff;
+}
+
+.admin__photo-rm:hover {
+  background: #a04b3f;
+  color: #fff;
+}
+
+.admin__cancel {
+  margin-left: 18px;
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--c-ink-soft);
+  border-bottom: 1px solid var(--c-line);
+  padding-bottom: 4px;
+  cursor: pointer;
+  transition: color 0.25s, border-color 0.25s;
+}
+
+.admin__cancel:hover {
+  color: var(--c-ink);
+  border-color: var(--c-ink);
 }
 
 .admin__message {
@@ -550,6 +920,14 @@ function doLogout() {
 @media (max-width: 620px) {
   .admin__grid {
     grid-template-columns: 1fr;
+  }
+
+  .admin__list-cat {
+    display: none;
+  }
+
+  .admin__list-item {
+    flex-wrap: wrap;
   }
 }
 </style>
