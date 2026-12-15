@@ -4,6 +4,8 @@ export const shop = {
   cedula: '----',
   cbu: '----',
   banco: '----',
+  // Casilla que recibe un aviso por cada mensaje del formulario de contacto.
+  avisoEmail: 'fabiogarcia072@gmail.com',
   whatsapp: '59892412537',
   envios: [
     { id: 'salto', label: 'Salto — retiro en mano', precio: 0 },

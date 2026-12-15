@@ -1,6 +1,7 @@
 <script setup>
 import { reactive, ref } from 'vue'
 import { sendMessage } from '../lib/backend.js'
+import { shop } from '../data/shop.js'
 
 const form = reactive({
   name: '',
@@ -13,6 +14,22 @@ const sent = ref(false)
 const error = ref('')
 const sending = ref(false)
 const website = ref('') // honeypot anti-spam: las personas no lo ven
+
+// Aviso por email (FormSubmit). Si falla no importa: el mensaje ya quedó en Firestore.
+function notifyByEmail() {
+  fetch(`https://formsubmit.co/ajax/${shop.avisoEmail}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({
+      _subject: `Nuevo mensaje de ${form.name.trim()} — ${form.type}`,
+      _template: 'table',
+      name: form.name.trim(),
+      email: form.email.trim(),
+      motivo: form.type,
+      message: form.message.trim(),
+    }),
+  }).catch(() => {})
+}
 
 async function submit() {
   if (sending.value) return
@@ -42,6 +59,7 @@ async function submit() {
       type: form.type,
       message: form.message.trim(),
     })
+    notifyByEmail()
     localStorage.setItem('tmd-last-msg', String(Date.now()))
     sent.value = true
   } catch {
